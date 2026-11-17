@@ -10,13 +10,6 @@ clear;
 close all
 
 %%
-<<<<<<< HEAD
-fname_lut = 'photodiode_lut_920nm_coherent_100pv_1kterm_pin_det10A_2r_2r_01_25_25_23h_04m';
-path1 = 'C:\Users\rylab_901c_slm\PycharmProjects\split_slm\slm_legacy\SLM_GUI\SLM_GUI\darik\calibrations\luts'
-
-save_tag = 'test';
-          
-=======
 path1 = 'C:\Users\ys2605\Desktop\stuff\SLM_GUI\SLM_outputs\lut_calibration\';
 %path1 = 'C:\Users\ys2605\Desktop\stuff\data_others\dhruv\';
 
@@ -27,7 +20,6 @@ fname_data = '4x8_5400mW_photodiode_lut_spirit_victor_32r_2025_6_26_11h_06m.mat'
 %save_tag = 'globar_cor';
 save_tag = 'victor111';
 
->>>>>>> 47cd50bdb55c00928aa1e44ffe88c5805e011d2d
 addpath([pwd '\calibration_functions']);
 %addpath([pwd '/calibration_functions']);
 
@@ -35,22 +27,19 @@ addpath([pwd '\calibration_functions']);
 params.two_photon = 0; % is intensity 2p? since 2pFl ~ I^2, will take sqrt
 %params.smooth_win = 20;
 
-<<<<<<< HEAD
-params.manual_peak_selection = 0;
-params.plot_stuff = 1;
-=======
 % if automatic fitting is not working well, use manual to select window for the fit
 params.manual_peak_selection = 1; % manually select peaks for fit
 params.order_use = 1;   % zero order vs first order spots, where the photodiode was placed
 
 params.plot_stuff = 0;
->>>>>>> 47cd50bdb55c00928aa1e44ffe88c5805e011d2d
 
 sm_spline_global = 0.5; % modify for different level of smoothing
 % not enough smoothing may mess up peak selection, reduce for more
 sm_spline_reg = 0.0001; %0.0001; % modify for different level of smoothing  0.005 for 8*4
 
 pad_correction = 1;       % 1 for no padding (on right side); padding maybe good for recalibrations.
+
+lut_dir = '';             % 1-region runs read the run's .lut from here; '' = the LUT folder saved in the data (SLM_params lut_dir)
 
 %%
 data_load = load([path1 '/' fname_data]);
@@ -66,6 +55,15 @@ if isfield(ops_lut, 'sdkObj')
 else
     SLMm = ops_lut.height;
     SLMn = ops_lut.width;
+end
+if isfield(ops_lut, 'SLM_params_use')      % SLM actually used (SLM_params lists every SLM in new files)
+    slm_params = ops_lut.SLM_params_use;
+elseif isfield(ops_lut, 'SLM_params')
+    slm_params = ops_lut.SLM_params;
+elseif isfield(ops_lut, 'lut_fname')       % 2021-era files: the SLM fields (lut_fname, lut_dir, ...) are on ops itself
+    slm_params = ops_lut;
+else
+    error('Data file ops has no SLM_params_use, SLM_params or lut_fname: unknown format');
 end
 num_regions_SLM = ops_lut.NumRegions;
 num_gray = ops_lut.NumGray;
@@ -110,8 +108,13 @@ if isfield(data_load.ops, 'lut_correction_fname')
         lut_corr_load = load([path1 '/'  data_load.ops.lut_correction_fname]);
         lut_corr_load = lut_corr_load.lut_corr;
         lut_corr_data2.lut_corr = lut_corr_load.lut_corr;
-        SLMm = lut_corr_load.ops.height;
-        SLMn = lut_corr_load.ops.width;
+        if isfield(lut_corr_load.ops, 'sdkObj')          % new-style file, as above
+            SLMm = lut_corr_load.ops.SLM_params_use.height;
+            SLMn = lut_corr_load.ops.SLM_params_use.width;
+        else
+            SLMm = lut_corr_load.ops.height;
+            SLMn = lut_corr_load.ops.width;
+        end
         
         if isfield(lut_corr_load.ops, 'slm_roi')
             slm_roi = lut_corr_load.ops.slm_roi;
@@ -143,8 +146,8 @@ if isfield(data_load.ops, 'lut_correction_fname')
         lut_corr_data2(1).n_idx = n_idx;
         lut_corr_data2(1).SLMm_corr = SLMm_corr;
         lut_corr_data2(1).SLMn_corr = SLMn_corr;
-        lut_corr_data2(1).SLMrm = lut_corr_load.SLMrm;
-        lut_corr_data2(1).SLMrn = lut_corr_load.SLMrn;
+        lut_corr_data2(1).SLMrm = size(lut_corr_load.lut_corr, 1);   % from the array: older _sub_region_corr files say 8x8 for any grid
+        lut_corr_data2(1).SLMrn = size(lut_corr_load.lut_corr, 2);
         %lut_corr_data2(1).SLMrm = SLMrm;
         %lut_corr_data2(1).SLMrn = SLMrn;
         lut_corr_data = lut_corr_data2;
@@ -214,7 +217,7 @@ if ~isempty(lut_corr_data)
     full_corr = squeeze(mean(mean(lut_corr_data.lut_corr,1),2));
     full_region_px_corr = zeros(size(full_region_px));
     for n_gray = 1:num_gray
-        full_region_px_corr(n_gray) = full_corr(round(full_region_px(n_gray)));
+        full_region_px_corr(n_gray) = full_corr(round(full_region_px(n_gray)) + 1);   % gray value 0..255 -> index 1..256 (as the sub-region path)
     end
     full_region_mmm_idx_corr = full_corr(mmm_ind);
 else
@@ -412,7 +415,7 @@ lut_corr.SLMrn = 1;
 lut_corr.gray = gray1;
 lut_corr.mmm_idx = full_region_mmm_idx_corr;
 lut_corr.fname_data = fname_data;
-lut_corr.fname_lut = ops_lut.SLM_params.lut_fname;
+lut_corr.fname_lut = slm_params.lut_fname;
 lut_corr.regions_run = regions_run;
 lut_corr.ops = ops_lut;
 
@@ -421,7 +424,18 @@ save(fname_save, 'lut_corr');
 
 if  num_regions_SLM == 1
     % also generate new global lut file, in case only 1 region
-    lut_array = f_SLM_read_lut([path1,data_load.ops.SLM_params.lut_fname]);
+    % the LUT used during the run lives in the LUT folder (lut_dir), not with the data
+    if isempty(lut_dir)
+        if ~isfield(slm_params, 'lut_dir')
+            error('Data file has no SLM_params lut_dir; set lut_dir (top of this script) to the folder with %s', slm_params.lut_fname);
+        end
+        lut_dir = slm_params.lut_dir;
+    end
+    lut_path = fullfile(lut_dir, slm_params.lut_fname);
+    if ~exist(lut_path, 'file')
+        error('LUT used during the run not found: %s (set lut_dir at the top of this script)', lut_path);
+    end
+    lut_array = f_SLM_read_lut(lut_path);
     
     vq = interp1(lut_array(:,1),lut_array(:,2),full_region_px_corr);
     
@@ -435,11 +449,11 @@ end
 if num_regions_SLM > 1
     lut_corr = struct();
     lut_corr.lut_corr = subreg_px_3d_corr;
-    lut_corr.SLMrm = 8;
-    lut_corr.SLMrn = 8;
+    lut_corr.SLMrm = regions_run_m;     % the real grid (was 8x8 for any grid)
+    lut_corr.SLMrn = regions_run_n;
     lut_corr.gray = gray1;
     lut_corr.mmm_idx = subreg_mmm_idx_3d_corr;
-    lut_corr.fname_lut = ops_lut.SLM_params_use.lut_fname;
+    lut_corr.fname_lut = slm_params.lut_fname;
     lut_corr.regions_run_list = regions_run;
     lut_corr.ops = data_load.ops;
     
@@ -457,7 +471,7 @@ if num_regions_SLM > 1
     lut_corr.SLMrn = size(subreg_px_3d_corr_ip,2);
     lut_corr.gray = gray1;
     lut_corr.mmm_idx = subreg_mmm_idx_3d_corr_ip;
-    lut_corr.fname_lut = ops_lut.SLM_params_use.lut_fname;
+    lut_corr.fname_lut = slm_params.lut_fname;
     lut_corr.regions_run_list = regions_run;
     lut_corr.ops = data_load.ops;
     

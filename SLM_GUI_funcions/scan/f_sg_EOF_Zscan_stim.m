@@ -5,7 +5,11 @@ function scan_data = f_sg_EOF_Zscan_stim(app, holo_pointers, num_planes_all)
 % all patterns are precomputed
 
 session = app.DAQ_session;
+daq_info = f_sg_daq_status(app);
+ai_pos = daq_info.ai_pos;                    % AI value's place in inputSingleScan (2 with counter + AI)
 resetCounters(session);
+session.outputSingleScan(0);   % stim marker low at start (as f_sg_EOF_Zscan_stim_custom)
+session.outputSingleScan(0);
 pause(0.05);
 
 imaging = true;
@@ -24,7 +28,7 @@ end
 tic;
 
 scan1 = inputSingleScan(session);
-stim_type = round(scan1(2)/5*(num_stim-1)); % 0 is blank, 1-N for N patterns
+stim_type = min(max(round(scan1(ai_pos)/5*(num_stim-1)) + 1, 1), num_stim); % 1 = blank (0 V); clamped
 f_SLM_update(app.SLM_ops, holo_pointers{1,stim_type}); 
 pause(0.01)
 frame_start_times(1) = toc;
@@ -34,11 +38,12 @@ disp('Ready to start imaging');
 while imaging
     scan1 = inputSingleScan(session);
     scan_frame = scan1(1)+1;
-    stim_type = round(scan1(2)/5*(num_stim-1));
+    stim_type = min(max(round(scan1(ai_pos)/5*(num_stim-1)) + 1, 1), num_stim);   % 1 = blank (0 V); clamped
     if scan_frame > SLM_frame  % if new frame
         f_SLM_update(app.SLM_ops, holo_pointers{rem(scan_frame-1,num_planes)+1,stim_type});
         frame_start_times(scan_frame) = toc;
         if stim_type~=SLM_stim_type % or change of stim
+            session.outputSingleScan((stim_type>1)*5);   % stim marker also on frame-edge changes
             SLM_stim_type = stim_type;
             stim_times_types(n_SLM_stim,1) = frame_start_times(scan_frame);
             stim_times_types(n_SLM_stim,2) = stim_type;
@@ -50,7 +55,7 @@ while imaging
         end
     elseif stim_type~=SLM_stim_type % or change of stim
         f_SLM_update(app.SLM_ops, holo_pointers{rem(scan_frame-1,num_planes)+1,stim_type});
-        session.outputSingleScan(logical(stim_type)*5);
+        session.outputSingleScan((stim_type>1)*5);       % 1 = blank -> 0 V
         SLM_stim_type = stim_type;
         stim_times_types(n_SLM_stim,1) = toc;
         stim_times_types(n_SLM_stim,2) = stim_type;
@@ -68,6 +73,7 @@ end
 
 pause(1);
 resetCounters(session);
+session.outputSingleScan(0);   % stim marker low at end
 stim_times_types(~sum(stim_times_types,2),:) = [];
 scan_data.frame_start_times = frame_start_times;
 scan_data.stim_times_types = stim_times_types;

@@ -6,9 +6,7 @@ holo_phase = ao_temp.current_holo_phase;
 
 num_scans = numel(zernike_scan_sequence);
 
-scan_start = num_scans_done + 1;
-scan_end = (scan_start+num_scans-1);
-
+holo_frames = cell(num_scans, 1);
 for n_scan = 1:num_scans
     % add zernike pol on top of image
     full_corr = zernike_scan_sequence{n_scan};
@@ -22,25 +20,13 @@ for n_scan = 1:num_scans
         SLM_phase_corr(~reg1.holo_mask) = 0;
     end
     
-    % apply lut and upload
+    % apply lut
     init_SLM_phase_corr_lut(reg1.m_idx, reg1.n_idx) = f_sg_lut_apply_reg_corr(SLM_phase_corr, reg1);
-    ao_temp.holo_im_pointer.Value = reshape(init_SLM_phase_corr_lut', [],1);
-
-    f_SLM_update(app.SLM_ops, ao_temp.holo_im_pointer)
-    pause(0.005); % wait 3ms for SLM to stabilize
-
-    f_sg_scan_triggered_frame(app.DAQ_session, app.PostscandelayEditField.Value, ao_params.use_counter);
+    holo_frames{n_scan} = init_SLM_phase_corr_lut;
 end
 
-num_scans_done = num_scans_done + num_scans;
-
-% make extra scan because stupid scanimage
-f_sg_scan_triggered_frame(app.DAQ_session, app.PostscandelayEditField.Value, ao_params.use_counter);
-num_scans_done = num_scans_done + 1;
-f_sg_AO_wait_for_frame_convert(ao_temp.scan_path, num_scans_done);
-
-% load scanned frames
-frames = f_sg_AO_get_all_frames(ao_temp.scan_path);
-frames2 = frames(ao_temp.im_m_idx, ao_temp.im_n_idx, scan_start:scan_end);
+% upload + scan per the Scan type (f_sg_AO_acquire_frames)
+[frames, num_scans_done] = f_sg_AO_acquire_frames(app, ao_temp, holo_frames, num_scans_done);
+frames2 = f_sg_AO_crop_window(frames, ao_temp.im_m_idx, ao_temp.im_n_idx);     % bead near the edge: padded
 
 end

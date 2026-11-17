@@ -19,11 +19,11 @@ if num_rows > 1
     if numel(pat_num) == 1
         pat_num = ones(num_rows,1)*pat_num;
     else
-        if pat_num < num_rows
+        if numel(pat_num) < num_rows               % counts, not values
             pat_num = ones(num_rows,1)*pat_num(1);
             fprintf('pattern numbers indicated dont match rows, used n=%d first\n', pat_num(1));
         else
-            if pat_num > num_rows
+            if numel(pat_num) > num_rows
                 fprintf('pattern numbers indicated dont match rows, used first n=%d\n', num_rows);
             end
             pat_num = pat_num(1:num_rows);

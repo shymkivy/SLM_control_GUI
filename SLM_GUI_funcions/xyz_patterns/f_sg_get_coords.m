@@ -34,7 +34,7 @@ if strcmp(from_where, 'custom')
         Y_disp = Y_disp(1:min_len);
         Z_disp = Z_disp(1:min_len);
         I_targ = I_targ(1:min_len);
-        W_est = W_est(1:W_est);
+        W_est = W_est(1:min_len);
     end
     
     coord.xyzp = [X_disp,...

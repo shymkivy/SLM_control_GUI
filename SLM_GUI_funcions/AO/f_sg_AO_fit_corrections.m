@@ -8,10 +8,11 @@ ao_data = reg1.AO_wf.AO_data;
 AO_correction_all = cat(1,ao_data.AO_correction);
 max_modes = max(AO_correction_all(:,1));
 
+% "modes to fit" = OSA Zernike numbers from 0 (as the Plot fit legend); AO data and files use index = OSA + 1
 if isempty(app.modestofitEditField.Value)
     modes_to_fit = 1:max_modes;
 else
-    modes_to_fit = f_str_to_array(app.modestofitEditField.Value)';
+    modes_to_fit = f_str_to_array(app.modestofitEditField.Value)' + 1;
 end
 
 %%

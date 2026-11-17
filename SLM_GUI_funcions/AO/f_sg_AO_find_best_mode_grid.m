@@ -49,7 +49,7 @@ end
 sm_win = 7;
 num_pad = 3;
 zernike_computed_weights = struct('mode',{});
-for n_mode_ind = 1:(num_scanned_modes-1)
+for n_mode_ind = 1:num_scanned_modes        % all scanned modes (was -1: the last one was never evaluated)
     n_mode = scanned_modes(n_mode_ind);
     temp_mode_data = mode_data([mode_data.mode] == n_mode);
     [~, temp_ind] = sort([temp_mode_data.weight]);
@@ -76,7 +76,7 @@ for n_mode_ind = 1:(num_scanned_modes-1)
     [fwhm_mag, fwhm_ind] = min(sm_fwhm);
     fwhm_change = fwhm_mag - sm_fwhm(idx_zero_weight);
 
-    im_intens = reshape([temp_mode_data3.intensity_raw],[],num_reps);
+    im_intens = reshape([temp_mode_data3.intensity_mean_raw],[],num_reps);   % f_get_PFS_deets_fast field
     trace1 = mean(im_intens,2);
     trace2 = [min(trace1)*ones(num_pad,1); trace1 ; min(trace1)*ones(num_pad,1)];
     im_intens_sm = smooth(trace2,sm_win, 'loess');
@@ -144,7 +144,7 @@ for n_mode_ind = 1:(num_scanned_modes-1)
         plot(weights,sm_peak_x_intens,'Linewidth',2, 'Color','m');
         plot(weights(sm_peak_x_intens_ind), sm_peak_x_intens(sm_peak_x_intens_ind), '*g','MarkerSize',14,'Linewidth',2);
         title('peak * intensity');
-        suptitle(sprintf('zernike mode %d, iter %d', n_mode, params.iteration));
+        sgtitle(sprintf('zernike mode %d, iter %d', n_mode, params.iteration));     % suptitle no longer exists
     end
 end
 

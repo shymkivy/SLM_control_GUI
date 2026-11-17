@@ -4,15 +4,8 @@ files1 = dir([ao_temp.scan_path '\' '*tif']);
 fnames = {files1.name}';
 num_scans_done = numel(fnames);
 
-f_sg_scan_triggered_frame(app.DAQ_session, app.PostscandelayEditField.Value, ao_params.use_counter);
-% make extra scan because stupid scanimage
-f_sg_scan_triggered_frame(app.DAQ_session, app.PostscandelayEditField.Value, ao_params.use_counter);
-num_scans_done = num_scans_done + 2;
-
-f_sg_AO_wait_for_frame_convert(ao_temp.scan_path, num_scans_done);
-
-% get all files except last
-frames = f_sg_AO_get_all_frames(ao_temp.scan_path);
+% one frame of the current SLM image (no upload); free-running: starts the T-series
+[frames, num_scans_done, ao_temp] = f_sg_AO_acquire_frames(app, ao_temp, {[]}, num_scans_done);
 num_frames = size(frames,3);
 
 ao_temp.f1 = figure; 
@@ -22,12 +15,16 @@ title('Click on bead (1 click)')
 bead_mn = zeros(1,2);
 [bead_mn(2),bead_mn(1)] = ginput(1);
 bead_mn = round(bead_mn);
+if any(bead_mn < 1) || any(bead_mn > [size(frames,1), size(frames,2)])
+    error('Bead click outside the image (m=%d, n=%d; frame %dx%d)', bead_mn(1), bead_mn(2), size(frames,1), size(frames,2));
+end
 
 % bead window
 ao_temp.im_m_idx = round(((-ao_params.bead_im_window/2):(ao_params.bead_im_window/2)) + bead_mn(1));
 ao_temp.im_n_idx = round(((-ao_params.bead_im_window/2):(ao_params.bead_im_window/2)) + bead_mn(2));
 
-ao_temp.bead_im = frames(ao_temp.im_m_idx, ao_temp.im_n_idx,num_frames);
+ao_temp.bead_im = f_sg_AO_crop_window(frames(:,:,num_frames), ao_temp.im_m_idx, ao_temp.im_n_idx);
+ao_temp.frame_mn = [size(frames,1), size(frames,2)];    % bead centre must stay inside (scan_optimization)
 deets_pre = f_get_PFS_deets_fast(ao_temp.bead_im, [ao_params.sigma_pixels, ao_params.sigma_pixels]);
 
 ao_params.deets_pre = deets_pre;

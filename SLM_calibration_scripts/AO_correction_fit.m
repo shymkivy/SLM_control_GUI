@@ -92,7 +92,7 @@ save_fname = 'AO_correction_25x_maitai_5_19_23';
 % save_fname = 'AO_correction_20x_maitai_12_20_20_test';
 
 %%
-modes_to_fit = 1:50;
+modes_to_fit = 1:50;     % 1-based mode index, as in AO files (= OSA + 1; the GUI "modes to fit" field takes OSA)
 
 
 fit_type = 'linearinterp'; % 'poly1_constrain_z0' 'poly1', 'poly2', 'spline', 'smoothingspline', linearinterp
@@ -124,10 +124,16 @@ AO_data = struct;
 has_mode_data = false(num_fnames,1);
 mode_data_all = cell(num_fnames,1);
 max_modes = 1;
+use_run = true(num_fnames, 1);
 for n_corr = 1:num_fnames
     data = load([fpath '\' fnames{n_corr}]);
     if isfield(data, 'ao_data')
         data = data.ao_data;
+    end
+    if ~isfield(data, 'AO_correction') || isempty(data.AO_correction)
+        fprintf('%s: no AO iterations in this run, not used\n', fnames{n_corr});
+        use_run(n_corr) = false;
+        continue
     end
     if isfield(data, 'ao_params')
         ao_params = data.ao_params;
@@ -157,12 +163,16 @@ for n_corr = 1:num_fnames
     if isfield(data, 'init_AO_correction')
         AO_init = data.init_AO_correction;
         AO_init(AO_init(:,2) == 0,:) = [];
-    else
+    else    % very old runs without init_AO_correction: weight*z, right only for a poly1_constrain_z0 init_ao_file
         AO_init = ao_init_corr_weights .* [1, AO_data(n_corr).Z];
     end
-    if isfield(data, 'z_all')
+    % defocus compensation = last refocused z - target z; NaN (left out of that fit only,
+    % f_sg_AO_do_zernike_fit) when the run has no refocus (Refocus dist 0 / num steps 1)
+    if isfield(data, 'ao_params') && isfield(data.ao_params, 'refocus') && ~data.ao_params.refocus
+        defocus_eff = NaN;
+    elseif isfield(data, 'z_all')
         if isfield(data, 'z_all_idx')
-            defocus1 = data.z_all(data.z_all_idx);
+            defocus1 = data.z_all(logical(data.z_all_idx));
         else
             idx1 = data.z_all~=0;
             if sum(idx1)
@@ -171,9 +181,16 @@ for n_corr = 1:num_fnames
                 defocus1 = data.z_all;
             end
         end
-        defocus_eff = defocus1(end);
+        if isempty(defocus1)
+            defocus_eff = NaN;
+        else
+            defocus_eff = defocus1(end);
+        end
     else
         defocus_eff = AO_data(n_corr).Z;
+    end
+    if isnan(defocus_eff)
+        fprintf('%s: no refocus data, left out of the defocus compensation fit\n', fnames{n_corr});
     end
     correction1 = [{AO_init}; data.AO_correction];
     correction2 = cat(1,correction1{:});
@@ -192,6 +209,7 @@ for n_corr = 1:num_fnames
     AO_data(n_corr).AO_correction = correction3(has_data,:);
     AO_data(n_corr).defocus_comp = defocus_eff - AO_data(n_corr).Z;
 end
+AO_data = AO_data(use_run);
 
 %z_all = [AO_data.Z]';
 
@@ -231,7 +249,8 @@ if extra_plots
             num_sp = (n_im-1)*numel(uq_2)+n_w;
             idx = [mode_data3.num_repeat] == n_im;
             subplot(3, numel(uq_2) ,num_sp)
-            im1 = imagesc(mode_data3(idx).im_sm2);
+            if isfield(mode_data3, 'im_sm2'); im_show = mode_data3(idx).im_sm2; else; im_show = mode_data3(idx).im_sm; end   % runs from 11-07 save im_sm only
+            im1 = imagesc(im_show);
             clim1(1) = min([im1.Parent.CLim(1) clim1(1)]);
             clim1(2) = max([im1.Parent.CLim(2) clim1(2)]);
             title(sprintf('w=%.2f', uq_2(n_w)))
@@ -284,6 +303,12 @@ fit_params.plot_corr = 1;
 fit_params.plot_extra = 1;
 fit_params.z_defocus_correct_thresh = z_defocus_correct_thresh;
 AO_correction = f_sg_AO_do_zernike_fit(AO_data, modes_to_fit, fit_params);
+% the settings of this fit, so a refit (f_sg_AO_compute_wf without the toolbox, the Python GUI)
+% gives the same result instead of using the GUI's settings
+AO_correction.fit_params = fit_params;
+AO_correction.modes_to_fit = modes_to_fit;
+% no cfit objects in the file: MATLAB and Python refit from AO_data + fit_params on every load
+AO_correction = rmfield(AO_correction, intersect(fieldnames(AO_correction), {'fit_fx', 'fit_defocus_comp'}));
 
 
 %%

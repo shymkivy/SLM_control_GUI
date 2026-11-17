@@ -30,8 +30,8 @@ SLM_params(idx).bit_depth = 12;
 SLM_params(idx).height = 1152;
 SLM_params(idx).width = 1920;
 SLM_params(idx).lut_fname = 'linear_cut_940_1064.lut'; % linear_cut_940_1064.lut
-SLM_params(idx).WFC_fname = '';  %  wavefron correction file slm5303.bmp
-SLM_params(idx).WFC_wavelength = 1064; 
+SLM_params(idx).WFC_fname = '';          % wavefront correction file in the LUT folder ('' = none; WFC dropdown changes it)
+SLM_params(idx).WFC_wavelength = [];      % nm it was measured at; [] = from "at<nm>" in the file name
 %SLM_params(idx).SLM_SDK_dir = 'C:\Program Files\Meadowlark Optics\Blink OverDrive Plus\SDK';
 SLM_params(idx).SLM_SDK_dir = 'C:\Program Files\Meadowlark Optics\Blink_SDK_all\SDK_1920_4_857'; % Blink OverDrive Plus\SDK, SDK_1920_4_857, SDK_1920_3_528
 SLM_params(idx).regions_use = {'Right half', 'Left half', 'Full SLM'};
@@ -48,6 +48,8 @@ SLM_params(idx).bit_depth = 8;
 SLM_params(idx).height = 512;
 SLM_params(idx).width = 512;
 SLM_params(idx).init_lut_fname = 'SLM_3329_20150303.txt'; % SLM_3329_20150303.txt; slm4317_test_regional.txt
+SLM_params(idx).WFC_fname = '';          % wavefront correction file in the LUT folder ('' = none)
+SLM_params(idx).WFC_wavelength = [];      % nm it was measured at; [] = from "at<nm>" in the file name
 SLM_params(idx).SLM_SDK_dir = 'C:\Program Files\Meadowlark Optics\Blink_SDK_all\SDK_512_4_851';
 %SLM_params(idx).SLM_SDK_dir = 'C:\Program Files\Meadowlark Optics\Blink_SDK_all\SDK_512_3_519';
 SLM_params(idx).regions_use = {'Full SLM'};
@@ -60,8 +62,23 @@ SLM_params(idx).bit_depth = 8;
 SLM_params(idx).height = 512;
 SLM_params(idx).width = 512;
 SLM_params(idx).lut_fname = 'slm4317_at1064_P8.lut';
+SLM_params(idx).WFC_fname = '';          % wavefront correction file in the LUT folder ('' = none)
+SLM_params(idx).WFC_wavelength = [];      % nm it was measured at; [] = from "at<nm>" in the file name
 SLM_params(idx).SLM_SDK_dir = 'C:\Program Files\Meadowlark Optics\Blink_SDK_all\SDK_512_4_851';
 %SLM_params(idx).SLM_SDK_dir = 'C:\Program Files\Meadowlark Optics\Blink_SDK_all\SDK_512_3_519';
+SLM_params(idx).regions_use = {'Full SLM'};
+
+idx = idx + 1;
+SLM_params(idx).SLM_name = 'BNS1024';     % slm6714 (from its WFC files); PLACEHOLDER values, check on the rig
+SLM_params(idx).is_OD = 0;                % PLACEHOLDER
+SLM_params(idx).SDK_ver = '4857';         % OverDrive Plus SDK here = 4.857 header; PLACEHOLDER
+SLM_params(idx).bit_depth = 12;           % PLACEHOLDER (Meadowlark examples use 12)
+SLM_params(idx).height = 1024;
+SLM_params(idx).width = 1024;
+SLM_params(idx).lut_fname = '1024x1024_linearVoltage.lut';   % PLACEHOLDER: Meadowlark's linear LUT, copy into the LUT folder
+SLM_params(idx).WFC_fname = 'slm6714_at1064_75C_WFC.bmp';    % or slm6714_at940_75C_WFC.bmp
+SLM_params(idx).WFC_wavelength = [];      % [] = from "at<nm>" in the file name
+SLM_params(idx).SLM_SDK_dir = 'C:\Program Files\Meadowlark Optics\Blink OverDrive Plus\SDK';   % PLACEHOLDER
 SLM_params(idx).regions_use = {'Full SLM'};
 
 %% some default general params
@@ -82,6 +99,7 @@ ops.NI_DAQ_dvice = 'dev2';
 ops.NI_DAQ_counter_channel = 0;
 ops.NI_DAQ_AI_channel = 0;
 ops.NI_DAQ_AO_channel = 0;
+ops.NI_DAQ_interface = 'auto';      % 'auto' = daq("ni") on MATLAB R2020a+ else daq.createSession; or force 'session' / 'daq'
 
 ops.orbital_mag = 1;
 
@@ -219,6 +237,27 @@ region_params(idx).zero_order_supp_phase = 0; % in radians % 224 from [0 - 255]
 region_params(idx).zero_order_supp_w = 0;
 region_params(idx).beam_dump_xy = [0, 0];
 
+%% 25x with BNS1024 (PLACEHOLDER optics, check on the rig)
+
+idx = idx + 1;
+region_params(idx).obj_name = '25X_fat';
+region_params(idx).SLM_name = 'BNS1024';
+region_params(idx).reg_name = 'Full SLM';
+region_params(idx).wavelength = 1064;     % PLACEHOLDER (matches the at1064 WFC)
+region_params(idx).phase_diameter = 1024;
+region_params(idx).zero_outside_phase_diameter = true;
+region_params(idx).beam_diameter = 1024;
+region_params(idx).effective_NA = 0.5;    % PLACEHOLDER
+region_params(idx).lut_correction_fname = [];
+region_params(idx).xyz_affine_tf_fname = [];
+region_params(idx).AO_correction_fname = [];
+region_params(idx).point_weight_correction_fname = [];
+region_params(idx).xyz_offset = [0 0 0]; % baseline beam offset
+region_params(idx).xy_over_z_offset = [0 0]; % axial beam offset by z
+region_params(idx).zero_order_supp_phase = 0; % in radians % 224 from [0 - 255]
+region_params(idx).zero_order_supp_w = 0;
+region_params(idx).beam_dump_xy = [0, 0];
+
 %% default directories
 
 if ~exist('GUI_dir', 'var')
@@ -323,6 +362,13 @@ AO_params.decrease_grad_n_times = 0;
 AO_params.num_iterations = 100;
 AO_params.bead_win_size = 80;
 AO_params.post_scan_delay = 0.8;
+AO_params.trigger_miss_timeout_s = 0;   % Trigger timeout field: no EOF this long after a trigger -> resend (needs DAQ counter); 0 = never resend, only report
+AO_params.trigger_max_resends = 5;      % then stop: microscope not responding
+AO_params.frames_per_trigger = 0;       % EOFs per trigger (= averages if PrairieView sends one per raw frame); 0 = unknown, wait for the first only
+AO_params.scan_type = 'Per frame trigger (no counter)';  % default of the Scan type dropdown: 'Per frame trigger (no counter)', 'Per frame trigger', 'Batch T-series', 'Free-running T-series'
+AO_params.frames_per_pattern = 16;      % T-series modes: raw frames per pattern, averaged by the GUI (PrairieView averaging off)
+AO_params.drop_first_frames = 1;        % T-series modes: frames dropped after each SLM switch (settling)
+AO_params.tseries_frames = 100;         % Batch T-series: frames per T-series, the same number as in PrairieView (last one is padding)
 AO_params.fit_ao_method = 'linearinterp'; % linearinterp, smoothingspline
 AO_params.fit_spline_sm_param = 0.5;
 AO_params.fit_save_weights = 1;

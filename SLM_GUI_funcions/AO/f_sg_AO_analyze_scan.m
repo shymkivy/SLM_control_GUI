@@ -102,6 +102,12 @@ else
     w_step(modes2) = w_step2;
 end
 
+% the per-mode scan behind the live figures, saved with the run (ao_data.mode_data_all) to re-plot later:
+% mode_weight_int = [mode, weight, intensity] per scan; refit each mode with the spline below to redraw it
+ao_temp.mode_data_all{n_it} = struct('mode_weight_int', mode_weight_int, 'd_w', d_w, 'd_i', d_i, ...
+    'fit_type', 'smoothingspline', 'weight_spline_smooth', ao_params.weight_spline_smooth, ...
+    'reg_factor', reg_factor, 'W_step', ao_temp.W_step);
+
 ao_temp.step_size_all(n_it) = sum(abs(w_step));
 ao_temp.w_step_all(n_it, :) = w_step;
 
@@ -119,46 +125,49 @@ AO_correction_new = [modes2, w_step(modes2)];
 
 x_it = 1:n_it;
     
-figure(ao_temp.f2)
-subplot(ao_temp.sp2{1})
-plot([0 x_it(ao_temp.z_all_idx)], [ao_params.init_coord.xyzp(3); ao_temp.z_all(ao_temp.z_all_idx)], 'k-o');
-xlabel('iteration');
-ylabel('z location (um)');
+% progress figure f2 exists only with Plot progress on (f_sg_AO_init_xy_align), and may have been closed
+if isfield(ao_temp, 'f2') && isgraphics(ao_temp.f2)
+    figure(ao_temp.f2)
+    subplot(ao_temp.sp2{1})
+    plot([0 x_it(ao_temp.z_all_idx)], [ao_params.init_coord.xyzp(3); ao_temp.z_all(ao_temp.z_all_idx)], 'k-o');
+    xlabel('iteration');
+    ylabel('z location (um)');
 
-subplot(ao_temp.sp2{2}); hold off;
-plot([0 x_it], [0; ao_temp.step_size_all(x_it)], 'k-o'); hold on;
-plot(x_it, ao_temp.d_w_all(x_it));
-xlabel('iteration');
-ylabel('w mag');
-legend('total step size', 'd_w', 'location', 'northwest');
+    subplot(ao_temp.sp2{2}); hold off;
+    plot([0 x_it], [0; ao_temp.step_size_all(x_it)], 'k-o'); hold on;
+    plot(x_it, ao_temp.d_w_all(x_it));
+    xlabel('iteration');
+    ylabel('w mag');
+    legend('total step size', 'd_w', 'location', 'northwest');
 
-color1 = gray(n_it+2);
-subplot(ao_temp.sp2{3}); hold off;
-plot(x_modes_all, zeros(num_modes_all, 1), '-o', 'color', color1(n_it+1,:)); hold on;
-for n_it2 = 1:n_it
-    plot(x_modes_all, w_step_all_cum(n_it2,:), '-o', 'color', color1(n_it+1-n_it2,:));
+    color1 = gray(n_it+2);
+    subplot(ao_temp.sp2{3}); hold off;
+    plot(x_modes_all, zeros(num_modes_all, 1), '-o', 'color', color1(n_it+1,:)); hold on;
+    for n_it2 = 1:n_it
+        plot(x_modes_all, w_step_all_cum(n_it2,:), '-o', 'color', color1(n_it+1-n_it2,:));
+    end
+    plot(x_modes_all, w_step_all_cum(n_it2,:), 'r-o');
+    xlabel('all modes');
+    ylabel('cumul corr weight');
+
+    subplot(ao_temp.sp2{4});
+    plot(x_modes_all, zeros(num_modes_all, 1), '-o', 'color', color1(n_it+1,:)); hold on;
+    for n_it2 = 1:n_it
+        plot(x_modes_all, ao_temp.w_step_all(n_it2,:), '-o', 'color', color1(n_it+1-n_it2,:));
+    end
+    plot(x_modes_all, ao_temp.w_step_all(n_it2,:), 'r-o');
+    xlabel('all modes');
+    ylabel('corr step size');
+
+
+    subplot(ao_temp.sp2{5})
+    plot(x_modes_all, zeros(num_modes_all, 1), '-o', 'color', color1(n_it+1,:)); hold on;
+    for n_it2 = 1:n_it
+        plot(x_modes_all, corr_all_weights_ma(n_it2,:), '-o', 'color', color1(n_it+1-n_it2,:));
+    end
+    plot(x_modes_all, corr_all_weights_ma(n_it2,:), 'r-o');
+    xlabel('all modes');
+    ylabel('ma step size');
+
 end
-plot(x_modes_all, w_step_all_cum(n_it2,:), 'r-o');
-xlabel('all modes');
-ylabel('cumul corr weight');
-
-subplot(ao_temp.sp2{4});
-plot(x_modes_all, zeros(num_modes_all, 1), '-o', 'color', color1(n_it+1,:)); hold on;
-for n_it2 = 1:n_it
-    plot(x_modes_all, ao_temp.w_step_all(n_it2,:), '-o', 'color', color1(n_it+1-n_it2,:));
-end
-plot(x_modes_all, ao_temp.w_step_all(n_it2,:), 'r-o');
-xlabel('all modes');
-ylabel('corr step size');
-
-
-subplot(ao_temp.sp2{5})
-plot(x_modes_all, zeros(num_modes_all, 1), '-o', 'color', color1(n_it+1,:)); hold on;
-for n_it2 = 1:n_it
-    plot(x_modes_all, corr_all_weights_ma(n_it2,:), '-o', 'color', color1(n_it+1-n_it2,:));
-end
-plot(x_modes_all, corr_all_weights_ma(n_it2,:), 'r-o');
-xlabel('all modes');
-ylabel('ma step size');
-
 end

@@ -128,7 +128,9 @@ else
     for n_z=1:num_z
         defocus_phase_z = z_all(n_z)*1e-6.*defocus_phase;
         if apply_AO
-            defocus_phase_z = defocus_phase_z+AO_phase(:,:,n_z);
+            % AO_phase is per point (table order): use a point on this plane (AO depends only on z)
+            idx_pt = find(coord_corr_zcomp.xyzp(:,3) == z_all(n_z), 1);
+            defocus_phase_z = defocus_phase_z+AO_phase(:,:,idx_pt);
         end
         % negative because Waller algorithm divides later
         defocus_cpx(:,:,n_z) = exp(-1i*defocus_phase_z);

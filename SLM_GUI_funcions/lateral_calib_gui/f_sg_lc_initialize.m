@@ -28,7 +28,12 @@ app.data.plot_fo.LineWidth = 1;
 
 %% load current tform
 
-reg_idx = strcmpi(app.app_main.CurrentregionDropDown.Value, {app.app_main.region_list.reg_name});
+% region params of this SLM + objective + region (region_obj_params is not in region_list order)
+reg_idx = f_sg_get_reg_params_idx(app.app_main, app.app_main.CurrentregionDropDown.Value);
+if sum(reg_idx) ~= 1
+    error('Lateral calibration: %d region parameter sets for %s / %s / %s (need 1)', sum(reg_idx), ...
+        app.app_main.SLMtypeDropDown.Value, app.app_main.ObjectiveDropDown.Value, app.app_main.CurrentregionDropDown.Value);
+end
 app.data.current_calib = app.app_main.region_obj_params(reg_idx).xyz_affine_tf_mat;
 
 end

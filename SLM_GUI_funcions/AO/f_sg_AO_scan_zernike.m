@@ -2,6 +2,12 @@ function f_sg_AO_scan_zernike(app)
 
 if app.ScanZernikeButton.Value
     init_phase_corr_lut = app.SLM_phase_corr_lut;
+    % paced by the microscope EOF on the DAQ counter (f_sg_daq_require), no fallback
+    if ~f_sg_daq_require(app, {'ctr'}, 'Zernike scan')
+        app.ScanZernikeButton.Value = 0;
+        app.ZernikeReadyLamp.Color = [0.80,0.80,0.80];
+        return;
+    end
     try
         disp('Initializing Zernike Scan...')
         timestamp = f_sg_get_timestamp();
@@ -19,12 +25,14 @@ if app.ScanZernikeButton.Value
         %%
         app.ZernikeReadyLamp.Color = [0.00,1.00,0.00];
     
-        f_sg_EOF_Zscan(app, holo_pointers, num_scans, app.ScanZernikeButton, app.ScansperVolZEditField.Value);
+        scan_data = f_sg_EOF_Zscan(app, holo_pointers, num_scans, 1, app.ScanZernikeButton);  % 1 EOF per pattern
         
         zernike_AO_data.zernike_scan_sequence = zernike_scan_sequence;
-        zernike_AO_data.time_stamp = time_stamp;
+        zernike_AO_data.time_stamp = timestamp;
+        zernike_AO_data.frame_start_times = scan_data.frame_start_times;
         zernike_AO_data.zernike_table = app.ZernikeListTable.Data;
         zernike_AO_data.region_data = reg1;
+        zernike_AO_data.zero_outside_phase_diameter = reg1.zero_outside_phase_diameter;   % Zernike modes zeroed outside the pupil (region setting)
         zernike_AO_data.correction_on = app.ApplyAOcorrectionButton.Value;
         
         save(sprintf('%s\\%s_iter%s.mat',...
@@ -34,8 +42,8 @@ if app.ScanZernikeButton.Value
         
         app.ScanZernikeButton.Value = 0;
         app.ZernikeReadyLamp.Color = [0.80,0.80,0.80];
-    catch
-        disp('Zernike Scan failed');
+    catch ME
+        fprintf('Zernike Scan failed: %s\n', ME.message);
         app.ScanZernikeButton.Value = 0;
         app.ZernikeReadyLamp.Color = [0.80,0.80,0.80];
         pause(0.05);

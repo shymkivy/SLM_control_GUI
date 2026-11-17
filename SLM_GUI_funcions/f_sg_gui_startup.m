@@ -45,6 +45,14 @@ if app.SLM_ops.sdkObj.SDK_created
     app.ActivateSLMLamp.Color = [0.00,1.00,0.00];
 end
 f_sg_initialize_GUI_params(app);
+app.modestofitEditField.Tooltip = ['Modes to fit vs depth, as OSA Zernike numbers from 0 (as the Plot fit legend; ' ...
+    '3 = (2,-2) astigmatism, 4 = defocus, 12 = spherical), e.g. 3 5 7, 3:10 or 3:2:11. Only these get a fitted ' ...
+    'weight. Empty = all measured modes. AO files store index = number + 1'];
+refocus_tip = ['AO optimization refocus: z range scanned around the bead (dist) in num steps. ' ...
+    'Refocus dist 0 or num steps 1 = no refocus (the bead z is not followed; the run has no defocus ' ...
+    'compensation data and is left out of that fit in AO_correction_fit)'];
+app.RefocusdistumEditField.Tooltip = refocus_tip;
+app.RefocusnumstepsEditField.Tooltip = refocus_tip;
 
 %f_sg_ops_load(app);
 

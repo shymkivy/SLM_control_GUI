@@ -233,7 +233,9 @@ if ops.sdkObj.SDK_created == 1 && strcmpi(cont1, 'y')
             region_mask = flipud(region_mask);
             holo_image = stripes.*region_mask*Gray;
 
-            holo_image_corr = f_apply_lut_corr(holo_image, lut_data, 0);
+            % holo_image is upside-down vs the GUI (the rot90 upload below flips it back), so the
+            % prior correction is applied in GUI orientation, as the GUI and s23 place it
+            holo_image_corr = flipud(f_apply_lut_corr(flipud(holo_image), lut_data, 0));
             SLM_mask.Value = reshape(rot90(uint8(holo_image_corr), 3),[],1);
 
             %Generate the stripe pattern and mask out current region

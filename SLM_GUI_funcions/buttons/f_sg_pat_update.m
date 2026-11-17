@@ -6,10 +6,32 @@ else
     current_pat = find(strcmpi(app.PatterngroupDropDown.Value, {app.xyz_patterns.pat_name}));
 end
 
+% a group whose region the current SLM doesn't use (regions_use) can't be shown: its region is not
+% in the Current region list. Stay on the shown group (UserData), else the first usable one
+reg_names = {app.region_list.reg_name};
+usable = false(1, numel(app.xyz_patterns));
+for n_pat = 1:numel(app.xyz_patterns)
+    usable(n_pat) = any(strcmpi(app.xyz_patterns(n_pat).SLM_region, reg_names));
+end
+if ~usable(current_pat)
+    fprintf('Pattern group ''%s'' is for region ''%s'', which %s does not use (%s)\n', app.xyz_patterns(current_pat).pat_name, ...
+        app.xyz_patterns(current_pat).SLM_region, app.SLMtypeDropDown.Value, strjoin(reg_names, ', '));
+    shown = find(strcmpi(app.PatterngroupDropDown.UserData, {app.xyz_patterns.pat_name}) & usable, 1);
+    if isempty(shown); shown = find(usable, 1); end
+    if isempty(shown)
+        app.PatterngroupDropDown.Items = {app.xyz_patterns.pat_name};
+        fprintf('No pattern group is for a region %s uses; make one in that region\n', app.SLMtypeDropDown.Value);
+        return
+    end
+    current_pat = shown;
+    fprintf('Showing ''%s''\n', app.xyz_patterns(current_pat).pat_name);
+end
+
 pat1 = app.xyz_patterns(current_pat);
 
 app.PatterngroupDropDown.Items = {app.xyz_patterns.pat_name};
 app.PatterngroupDropDown.Value = pat1.pat_name;
+app.PatterngroupDropDown.UserData = pat1.pat_name;      % the group shown
 app.GroupnameEditField.Value = pat1.pat_name;
 app.CurrentregionDropDown.Items = {app.region_list.reg_name};
 app.CurrentregionDropDown.Value = pat1.SLM_region;

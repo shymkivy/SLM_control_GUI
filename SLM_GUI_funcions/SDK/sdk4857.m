@@ -17,7 +17,8 @@ classdef sdk4857 < handle
         output_pulse_image_refresh = 0;
         true_frames = 3;
         use_GPU = 0;    % this is specific to ODP slms (512)
-        WFC_im = [];
+        WFC_im = [];                % H x W uint8 wavefront correction (set -> WFC_v16 precomputed)
+        WFC_v16 = [];               % WFC in Write_image pixel order, uint16: per write only add + wrap
         WCF_add_on_update = 1;      % alternative to add on pattern generation step, before lut
 
         init_lut_fpath = ''; % '' -> NULL for new bns, only important for old
@@ -44,7 +45,7 @@ classdef sdk4857 < handle
             end
 
             if ops.is_OD
-                if ~isfield(ops, 'init_lut_fname') || ~exist([SLM_ops.lut_dir, '\', SLM_ops.init_lut_fname], 'file')   % use linear if not specified
+                if ~isfield(SLM_ops, 'init_lut_fname') || ~exist([SLM_ops.lut_dir, '\', SLM_ops.init_lut_fname], 'file')   % use linear if not specified
                     error('Overdrive SLM requires regional lut for initialization under "init_lut_fname" param')
                 else
                     ops.init_lut_fpath = [SLM_ops.lut_dir, '\', SLM_ops.init_lut_fname];
@@ -60,12 +61,8 @@ classdef sdk4857 < handle
             ops.width = SLM_ops.width;
             ops.bit_depth = SLM_ops.bit_depth;
 
-            if isfield(SLM_ops, 'WFC_fname')
-                if ~isempty(SLM_ops.WFC_fname)
-                    WFC_fpath = [SLM_ops.lut_dir '\' SLM_ops.WFC_fname];
-                    ops.WFC_im = imread(WFC_fpath);
-                end
-            end
+            % the WFC (SLM_params WFC_fname) is added by the GUI in phase before the LUTs (f_sg_load_wfc,
+            % f_sg_lut_apply_reg_corr), so it is in every pattern built; not loaded here, or it would be added twice
 
         end
         %%
@@ -110,7 +107,7 @@ classdef sdk4857 < handle
                 %obj.height = calllib('Blink_C_wrapper', 'Get_image_height', obj.board_number);
                 %obj.width = calllib('Blink_C_wrapper', 'Get_image_width', obj.board_number);
                 
-                if obj.height == 512
+                if obj.is_OD        % OverDrive Plus only (Meadowlark ODP examples); was height == 512
                     % Turn the SLM power on
                     calllib('Blink_C_wrapper', 'SLM_power', 1);
                     calllib('Blink_C_wrapper', 'Set_true_frames', obj.true_frames);
@@ -144,9 +141,12 @@ classdef sdk4857 < handle
             ops.val_complete = calllib('Blink_C_wrapper', 'Write_overdrive_image', ops.board_number, image_pointer, ...
                     ops.wait_For_Trigger, ops.external_Pulse, ops.timeout_ms);
         end
-        function write_complete = image_write_complete(ops)
-            % checks if image is complete
-            write_complete = calllib('Blink_C_wrapper', 'ImageWriteComplete', ops.board_number, ops.timeout_ms);
+        function write_complete = image_write_complete(ops, timeout_ms)
+            % waits until the last image is shown (trigger on: until the trigger flips it); 0 = done, -1 = timed out
+            if nargin < 2
+                timeout_ms = ops.timeout_ms;
+            end
+            write_complete = calllib('Blink_C_wrapper', 'ImageWriteComplete', ops.board_number, timeout_ms);
             ops.val_complete = write_complete;
         end
         function load_lut(ops)
@@ -155,7 +155,7 @@ classdef sdk4857 < handle
                     fprintf('Uploading lut %s\n', ops.lut_path);
                     ops.val_complete = calllib('Blink_C_wrapper', 'Load_LUT_file',ops.board_number, ops.lut_path);
                 else
-                    Disp('Overdrive SLM uses regional lut loaded on startup');
+                    disp('Overdrive SLM uses regional lut loaded on startup');
                 end
             end
         end
@@ -166,10 +166,10 @@ classdef sdk4857 < handle
         function close(ops)
             % Always call Delete_SDK before exiting
             if ops.SDK_created
-                calllib('Blink_C_wrapper', 'Delete_SDK');
-                if ops.height == 512
+                if ops.is_OD        % power off before Delete_SDK (Meadowlark ODP example); after it the SDK is gone
                     calllib('Blink_C_wrapper', 'SLM_power', 0);
                 end
+                calllib('Blink_C_wrapper', 'Delete_SDK');
                 disp('Deleted SDK')
                 ops.SDK_created = 0;
             end
@@ -181,14 +181,23 @@ classdef sdk4857 < handle
         end
 
         function pointer = add_WFC(ops, pointer)
-            if ~isempty(ops.WFC_im)
-                im1 = double(reshape(pointer.Value, ops.width, ops.height))/256*2*pi;
-                % transform back
-                WFC1 = double(ops.WFC_im)/256*2*pi;
-                phase_sum = angle(exp(1i * ((WFC1')-pi)) .* exp(1i * (im1)))+pi;
-                im2 = uint8(phase_sum/2/pi*256);
-                pointer.Value = reshape(im2, ops.width*ops.height,1);
+            % add the WFC phase: in gray levels a + b mod 256 (= mod 2pi); integer, ~1.5 ms (was ~45 ms
+            % complex double, D8). New pointer: writing into the caller's would add it again on reuse (B5)
+            if ~isempty(ops.WFC_v16)
+                pointer = libpointer('uint8Ptr', uint8(bitand(uint16(pointer.Value) + ops.WFC_v16, 255)));
             end
+        end
+        function set.WFC_im(ops, im)
+            % done once when the WFC is set, not on every write
+            if isempty(im)
+                ops.WFC_im = []; ops.WFC_v16 = [];
+                return
+            end
+            if ~isa(im, 'uint8') || ~ismatrix(im) || (~isempty(ops.height) && ~isequal(size(im), [ops.height, ops.width]))
+                error('WFC image must be %dx%d uint8 grayscale (got %s %s)', ops.height, ops.width, class(im), mat2str(size(im)));
+            end
+            ops.WFC_im = im;
+            ops.WFC_v16 = uint16(reshape(im', [], 1));      % row-major, as the image pointer
         end
     end
 end

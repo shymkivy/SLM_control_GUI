@@ -9,7 +9,7 @@ XYZ_data.current_SLM_phase = app.SLM_phase;
 XYZ_data.current_SLM_phase_corr = app.SLM_phase_corr;
 XYZ_data.current_SLM_phase_corr_lut = app.SLM_phase_corr_lut;
 XYZ_data.xyz_patterns = app.xyz_patterns;
-XYZ_data.region_obj_params = app.region_obj_params;
+XYZ_data.region_obj_params = f_sg_strip_region_params(app.region_obj_params);
 
 timestamp = f_sg_get_timestamp();
 

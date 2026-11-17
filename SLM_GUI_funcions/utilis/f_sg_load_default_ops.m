@@ -12,6 +12,7 @@ app.SLMtypeDropDown.Value = app.SLM_ops.SLM_type;
 f_sg_lut_load_list(app);
 
 f_sg_set_lut(app);
+f_sg_wfc_load_list(app);      % WFC dropdown (when it exists in the app)
 
 %% some default params if not defined
 f_sg_initialize_default_regobj_params(app);

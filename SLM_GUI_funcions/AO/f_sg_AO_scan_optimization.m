@@ -13,7 +13,7 @@ timestamp = f_sg_get_timestamp();
 name_tag = sprintf('%s_%s', app.SavefiletagEditField.Value, timestamp);
 
 %%
-ao_params.bead_im_window = app.BeadwindowsizeEditField.Value;
+ao_params.bead_im_window = 2*floor(app.BeadwindowsizeEditField.Value/2);  % even: window w+1 px centred on the bead (centre pixel w/2+1)
 ao_params.intensity_win = 3;
 ao_params.n_corrections_to_use = 1;
 ao_params.correction_weight_step = 1;
@@ -33,7 +33,8 @@ ao_params.reg_factor = app.WregfactorEditField.Value;
 
 reg1 = f_sg_get_reg_deets(app, ao_params.region_name);
 
-ao_params.region_params = reg1;
+ao_params.region_params = f_sg_strip_region_params(reg1);     % saved only; keeps SLMm/SLMn/phase_diameter
+ao_params.zero_outside_phase_diameter = reg1.zero_outside_phase_diameter;   % Zernike modes + frame zeroed outside the pupil (region setting)
 ao_params.init_coord = app.current_SLM_coord;
 
 ao_temp.current_coord = app.current_SLM_coord;
@@ -45,10 +46,28 @@ ao_temp.scan_path = app.ScanframesdirpathEditField.Value;
 
 ao_params.name_tag = name_tag;
 
-ao_params.use_counter = 1;
-if strcmpi(app.TriggertypeDropDown.Value, 'Trigger to GUI')
-    ao_params.use_counter = 0;
+% how frames are acquired (Scan type dropdown; f_sg_AO_acquire_frames)
+ops_ao = app.SLM_ops.AO_params;
+ao_params.acq.scan_type = app.ScantypeDropDown.Value;
+ao_params.acq.frames_per_pattern = 16;
+ao_params.acq.drop_first_frames = 1;
+ao_params.acq.tseries_frames = 100;
+for fn = {'frames_per_pattern', 'drop_first_frames', 'tseries_frames'}
+    if isfield(ops_ao, fn{1}); ao_params.acq.(fn{1}) = ops_ao.(fn{1}); end
 end
+fprintf('AO scan type: %s\n', ao_params.acq.scan_type);
+
+% 'Per frame trigger (no counter)' = post scan delay only (counter ignored); the other types wait for the
+% EOFs on the DAQ counter. The DAQ channels were checked in f_sg_AO_start_optimization (f_sg_daq_require).
+ao_params.use_counter = ~strcmp(ao_params.acq.scan_type, 'Per frame trigger (no counter)');
+% trigger settings; a missing field keeps the old behaviour (f_sg_scan_triggered_frame)
+ao_params.trig = struct();
+ao_params.trig.miss_timeout_s = app.TriggertimeoutEditField.Value;     % recorded; f_sg_AO_acquire_frames reads it live
+if isfield(ops_ao, 'trigger_max_resends'); ao_params.trig.max_resends = ops_ao.trigger_max_resends; end
+if isfield(ops_ao, 'frames_per_trigger'); ao_params.trig.frames_per_trigger = ops_ao.frames_per_trigger; end
+ao_temp.use_counter = ao_params.use_counter;    % the scan helpers only get ao_temp
+ao_temp.trig = ao_params.trig;
+ao_temp.acq = ao_params.acq;
 
 ao_temp.name_tag_full = sprintf('%s\\%s_z%d',...
             app.SLM_ops.save_AO_dir, name_tag, ao_params.init_coord.xyzp(3));
@@ -150,6 +169,12 @@ app.DAQ_session.outputSingleScan(0);
 %% scan
 
 center_defocus_z_range = linspace(-app.RefocusdistumEditField.Value/2, app.RefocusdistumEditField.Value/2, app.RefocusnumstepsEditField.Value);
+% Refocus dist 0 or Refocus num steps <= 1 = no refocus (its z fits need >= 2 different depths)
+ao_params.refocus = app.RefocusdistumEditField.Value > 0 && app.RefocusnumstepsEditField.Value > 1;
+if ~ao_params.refocus
+    fprintf('Refocus off (Refocus dist = %g, num steps = %g): the bead z is not followed; no defocus compensation data\n', ...
+        app.RefocusdistumEditField.Value, app.RefocusnumstepsEditField.Value);
+end
 
 W_range = app.WeightrangeEditField.Value;
 W_num_steps = app.NumwstepsEditField.Value;
@@ -172,6 +197,7 @@ ao_temp.z_all_idx = false(num_iter, 1);
 
 currentZn = min(zernike_imn(:,2));
 currentZm_seq = 1;
+Zm_seq2 = []; num_Zm = 0; zernike_imn2 = []; delta_i_seq = []; delta_w_seq = [];   % Sequential (set when make_scan)
 Zm_seq_all = cell(num_iter,1);
 grad3_weights = 1;
 
@@ -192,7 +218,9 @@ step_max = 2^(app.DecresegradntimesEditField.Value);
 make_scan = 1;
 step_fac = 1;
 ao_data.ao_params = ao_params;
-ao_data.all_modes_phase = all_modes_phase;
+% not saved: all_modes_phase (~250 MB per file); rebuild it with
+% f_sg_gen_zernike_modes(ao_data.ao_params.region_params, ao_data.zernike_nm_all)
+ao_data.zernike_nm_all = zernike_nm_all;
 ao_data.init_AO_correction = ao_temp.init_AO_correction;
 
 continue_scan = 1;
@@ -201,23 +229,40 @@ n_it = 1;
 
 if load_temp
     if ao_temp_in.n_it < num_iter
-        n_it = ao_temp_in.n_it;
-        ao_temp.iter_filled(1:n_it) =           ao_temp_in.iter_filled(1:n_it);
-        ao_temp.AO_corrections_all(1:n_it) =    ao_temp_in.AO_corrections_all(1:n_it);
-        ao_temp.good_correction(1:n_it) =       ao_temp_in.good_correction(1:n_it);
-        ao_temp.z_all(1:n_it) =                 ao_temp_in.z_all(1:n_it);
-        ao_temp.z_all_idx(1:n_it) =             ao_temp_in.z_all_idx(1:n_it);
-        ao_temp.step_size_all(1:n_it) =         ao_temp_in.step_size_all(1:n_it);
-        ao_temp.w_step_all(1:n_it) =            ao_temp_in.w_step_all(1:n_it);
-        ao_temp.d_w_all(1:n_it) =               ao_temp_in.d_w_all(1:n_it);
-        ao_temp.deeps_post(1:n_it) =            ao_temp_in.deeps_post(1:n_it);
-        ao_temp.bead_im_all(1:n_it) =           ao_temp_in.bead_im_all(1:n_it);
-        ao_temp.PSF_all(1:n_it) =               ao_temp_in.PSF_all(1:n_it);
-        ao_temp.intensity_x_all(1:n_it) =       ao_temp_in.intensity_x_all(1:n_it);
-        ao_temp.intensity_all(1:n_it) =         ao_temp_in.intensity_all(1:n_it);
-        ao_temp.mode_data_all(1:n_it) =         ao_temp_in.mode_data_all(1:n_it);
+        % the snapshot (GUI_buffer.ao_temp) is saved after each completed iteration: k done, go on with k+1
+        k = ao_temp_in.n_it;
+        n_it = k + 1;
+        ao_temp.iter_filled(1:k) =           ao_temp_in.iter_filled(1:k);
+        ao_temp.AO_corrections_all(1:k) =    ao_temp_in.AO_corrections_all(1:k);
+        ao_temp.good_correction(1:k) =       ao_temp_in.good_correction(1:k);
+        ao_temp.z_all(1:k) =                 ao_temp_in.z_all(1:k);
+        ao_temp.z_all_idx(1:k) =             ao_temp_in.z_all_idx(1:k);
+        ao_temp.step_size_all(1:k) =         ao_temp_in.step_size_all(1:k);
+        ao_temp.w_step_all(1:k,:) =          ao_temp_in.w_step_all(1:k,:);
+        ao_temp.d_w_all(1:k) =               ao_temp_in.d_w_all(1:k);
+        ao_temp.deeps_post(1:k) =            ao_temp_in.deeps_post(1:k);
+        ao_temp.bead_im_all(1:k) =           ao_temp_in.bead_im_all(1:k);
+        ao_temp.PSF_all(1:k) =               ao_temp_in.PSF_all(1:k);
+        ao_temp.intensity_x_all(1:k) =       ao_temp_in.intensity_x_all(1:k);
+        ao_temp.intensity_all(1:k) =         ao_temp_in.intensity_all(1:k);
+        ao_temp.mode_data_all(1:k) =         ao_temp_in.mode_data_all(1:k);
 
         ao_temp.name_tag_full =                 ao_temp_in.name_tag_full;
+
+        % optimizer schedule (Zn, step, Sequential mode order) from where it stopped
+        method = app.OptimizationmethodDropDown.Value;
+        if isfield(ao_temp_in, 'opt_state') && strcmpi(ao_temp_in.opt_state.method, method)
+            st = ao_temp_in.opt_state;
+            currentZn = st.currentZn;       step_fac = st.step_fac;         make_scan = st.make_scan;
+            currentZm_seq = st.currentZm_seq; Zm_seq2 = st.Zm_seq2;         num_Zm = st.num_Zm;
+            zernike_imn2 = st.zernike_imn2; delta_i_seq = st.delta_i_seq;   delta_w_seq = st.delta_w_seq;
+            fprintf('Continuing after iteration %d/%d (%s; Zn = %d, step 1/%d)\n', k, num_iter, method, currentZn, step_fac);
+        elseif isfield(ao_temp_in, 'opt_state')
+            fprintf('Continuing after iteration %d/%d; method changed (%s -> %s): corrections kept, schedule starts over\n', ...
+                k, num_iter, ao_temp_in.opt_state.method, method);
+        else
+            fprintf('Continuing after iteration %d/%d; no saved schedule: corrections kept, schedule starts over\n', k, num_iter);
+        end
     else
         fprintf('Not enough iterations set, restarting fresh\n');
     end
@@ -235,7 +280,7 @@ while and(and(n_it <= num_iter, currentZn <= max_Zn), continue_scan)
     ao_temp.current_AO_phase = current_AO_phase;
     
     %% refocus in z
-    if (num_scans_done - num_refocus_scan) > ao_params.refocus_every
+    if ao_params.refocus && (num_scans_done - num_refocus_scan) > ao_params.refocus_every
         [current_coord, num_scans_done, ao_temp.PSF_all{n_it}] = f_sg_AO_refocus_PSF(app, center_defocus_z_range, num_scans_done, ao_temp, ao_params);
         ao_temp.current_coord = current_coord;
         ao_temp.z_all(n_it) = current_coord.xyzp(3);
@@ -295,7 +340,7 @@ while and(and(n_it <= num_iter, currentZn <= max_Zn), continue_scan)
             weights1 = linspace(-W_range, W_range, W_num_steps);
 
         elseif strcmpi(app.OptimizationmethodDropDown.Value, 'Full gradient')
-            zernike_imn3 = zernike_imn2;
+            zernike_imn3 = zernike_imn;     % all modes of Min..Max Zn (zernike_imn2 only exists in Sequential)
             
             if grad3_weights
                 weights1 = [-W_step, 0,  W_step];
@@ -332,6 +377,7 @@ while and(and(n_it <= num_iter, currentZn <= max_Zn), continue_scan)
     %% analyze
     if strcmpi(app.OptimizationmethodDropDown.Value, 'Grid search')
         % process find best mode
+        ao_params.iteration = n_it;                 % used in the grid plots' titles
         [AO_correction_new, ao_temp.mode_data_all{n_it}] = f_sg_AO_find_best_mode_grid(frames, grad_scan_seq, ao_params);
     else %if strcmpi(app.OptimizationmethodDropDown.Value, 'Gradient desc')
         [AO_correction_new, ao_temp, intensity_change] = f_sg_AO_analyze_scan(frames, grad_scan_seq, ao_params, ao_temp);
@@ -355,7 +401,7 @@ while and(and(n_it <= num_iter, currentZn <= max_Zn), continue_scan)
     %% scan all corrections
     fprintf('Scanning corrections\n')
     
-    if sum(ao_temp.init_AO_correction) == 1
+    if isequal(ao_temp.init_AO_correction, [1 0])     % no initial AO (piston, weight 0)
         x_intens_scan = 0:n_it;
         AO_corrections_all2 = [{[1 0]}; ao_temp.AO_corrections_all];
         scan_pad = 1;
@@ -433,15 +479,15 @@ while and(and(n_it <= num_iter, currentZn <= max_Zn), continue_scan)
     ao_temp.deeps_post{n_it} = deets_corr;
     ao_temp.bead_im_all{n_it} = ao_temp.bead_im;
 
-    ao_temp.bead_mn = ao_temp.bead_mn + round(ao_temp.cent_mn) - [ao_params.bead_im_window/2 ao_params.bead_im_window/2];
+    ao_temp.bead_mn = ao_temp.bead_mn + round(ao_temp.cent_mn) - (ao_params.bead_im_window/2 + 1);   % window index -> frame position
     ao_temp.im_m_idx = round(((-ao_params.bead_im_window/2):(ao_params.bead_im_window/2)) + ao_temp.bead_mn(1));
     ao_temp.im_n_idx = round(((-ao_params.bead_im_window/2):(ao_params.bead_im_window/2)) + ao_temp.bead_mn(2));
     
-    if or(ao_temp.im_m_idx < 1, ao_temp.im_n_idx < 1)
+    % window partly outside the frame is padded (f_sg_AO_crop_window); stop once the bead centre leaves it
+    if any(ao_temp.bead_mn < 1) || any(ao_temp.bead_mn > ao_temp.frame_mn)
         continue_scan = 0;
-    end
-    if or(ao_temp.im_m_idx > 256, ao_temp.im_n_idx > 256)
-        continue_scan = 0;
+        fprintf('Bead left the image (centre at m=%d, n=%d; frame %dx%d); stopping\n', ...
+            round(ao_temp.bead_mn(1)), round(ao_temp.bead_mn(2)), ao_temp.frame_mn(1), ao_temp.frame_mn(2));
     end
     
     if ~app.StartoptimizationButton.Value
@@ -450,7 +496,7 @@ while and(and(n_it <= num_iter, currentZn <= max_Zn), continue_scan)
     end
     
     %% maybe plot
-    if app.PlotprogressCheckBox.Value
+    if app.PlotprogressCheckBox.Value && isgraphics(ao_temp.f1)      % may have been closed
         figure(ao_temp.f1);
         ao_temp.sp1{1}.Children(~ao_temp.pl_idx_line).CData = ao_temp.bead_im;
         ao_temp.sp1{1}.Children(ao_temp.pl_idx_line).XData = ao_temp.cent_mn(2);
@@ -475,15 +521,19 @@ while and(and(n_it <= num_iter, currentZn <= max_Zn), continue_scan)
     ao_data.step_size_all =     ao_temp.step_size_all(ao_temp.iter_filled);
     ao_data.w_step_all =        ao_temp.w_step_all(ao_temp.iter_filled,:);
     ao_data.d_w_all =           ao_temp.d_w_all(ao_temp.iter_filled);
-    ao_data.deeps_post =        ao_temp.deeps_post(ao_temp.iter_filled);
+    ao_data.deeps_post =        f_sg_AO_drop_im_sm2(ao_temp.deeps_post(ao_temp.iter_filled));      % without the 5x images (D3)
     ao_data.bead_im_all =       ao_temp.bead_im_all(ao_temp.iter_filled);
     ao_data.PSF_all =           ao_temp.PSF_all(ao_temp.iter_filled);
     ao_data.intensity_x_all =   ao_temp.intensity_x_all(ao_temp.iter_filled);
     ao_data.intensity_all =     ao_temp.intensity_all(ao_temp.iter_filled);
-    ao_data.mode_data_all =     ao_temp.mode_data_all(ao_temp.iter_filled);
+    ao_data.mode_data_all =     f_sg_AO_drop_im_sm2(ao_temp.mode_data_all(ao_temp.iter_filled));
     
+    % schedule for Continue scan
+    ao_temp.opt_state = struct('method', app.OptimizationmethodDropDown.Value, 'currentZn', currentZn, 'step_fac', step_fac, ...
+        'make_scan', make_scan, 'currentZm_seq', currentZm_seq, 'Zm_seq2', Zm_seq2, 'num_Zm', num_Zm, ...
+        'zernike_imn2', zernike_imn2, 'delta_i_seq', delta_i_seq, 'delta_w_seq', delta_w_seq);
     app.GUI_buffer.ao_temp = ao_temp;
-    
+
     save([ao_temp.name_tag_full '.mat'], 'ao_data', '-v7.3');
 end
 
@@ -536,9 +586,16 @@ ylabel('weight change');
 sgtitle([name_tag ' weight changes'], 'interpreter', 'none')
 
 save([ao_temp.name_tag_full '.mat'], 'ao_data', '-v7.3');
-saveas(ao_temp.f1,[ao_temp.name_tag_full 'intensity.fig']);
-saveas(ao_temp.f2,[ao_temp.name_tag_full 'mode_weight.fig']);
-saveas(f3,[ao_temp.name_tag_full 'weight_change.fig']);
+% figures: f2 only exists with Plot progress on; any of them may have been closed
+figs = {ao_temp.f1, 'intensity'; [], 'mode_weight'; f3, 'weight_change'};
+if isfield(ao_temp, 'f2'); figs{2,1} = ao_temp.f2; end
+for n_fig = 1:size(figs, 1)
+    if ~isempty(figs{n_fig,1}) && isgraphics(figs{n_fig,1})
+        saveas(figs{n_fig,1}, [ao_temp.name_tag_full figs{n_fig,2} '.fig']);
+    elseif ~strcmp(figs{n_fig,2}, 'mode_weight') || isfield(ao_temp, 'f2')
+        fprintf('Figure %s was closed, not saved\n', figs{n_fig,2});
+    end
+end
 %% save stuff
 disp('Done');
 end

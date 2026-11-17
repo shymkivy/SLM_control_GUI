@@ -73,6 +73,7 @@ if ~strcmpi(pattern, 'none')
 
         coord_blank.xyzp = [reg1.beam_dump_xy(1), reg1.beam_dump_xy(2), 0];
         coord_blank.W_est = 1;
+        coord_blank.I_targ1P = 1;       % non-superposition algorithms need it (as coord_zero in f_sg_xyz_gen_SLM_phase)
         [~, ~, SLM_phase_zero_corr, ~, ~] = f_sg_xyz_gen_SLM_phase(app, coord_blank, reg1, app.ApplyAOcorrectionButton.Value, app.XYZpatalgotithmDropDown.Value);
         if app.ApplyZOsuppressionButton.Value
             SLM_phase_zero_corr = f_sg_apply_ZO_corr(SLM_phase_zero_corr, reg1);

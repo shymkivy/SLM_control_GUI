@@ -9,7 +9,12 @@ z_tol = app.AOcorrZtoleranceEditField.Value;
 
 AO_corr = [1 0];
 AO_phase = zeros(sum(reg1.m_idx), sum(reg1.n_idx), num_points);
+% the AO image depends only on z: build it once per depth, copy it to the other points at that depth
+[~, first_pt, z_grp] = unique(Z(:), 'stable');
+y_cache = cell(numel(first_pt), 1);          % fit_fx mode weights per depth
 for n_point = 1:num_points
+    n_first = first_pt(z_grp(n_point));
+    reuse = n_first < n_point;
     temp_phase = AO_phase(:,:,n_point);
     if isfield(reg1, 'AO_wf')
         ao_wf1 = reg1.AO_wf;
@@ -18,11 +23,19 @@ for n_point = 1:num_points
                 if isfield(ao_wf1, 'fit_fx')
                     all_modes = ao_wf1.all_modes;
                     AO_wf1 = temp_phase;
+                    if ~reuse
+                        y_cache{z_grp(n_point)} = nan(numel(ao_wf1.fit_fx), 1);
+                    end
                     for n_mode = 1:numel(ao_wf1.fit_fx)
                         if ~isempty(ao_wf1.fit_fx{n_mode})
-                            y_w = ao_wf1.fit_fx{n_mode}(Z(n_point));
-                            AO_wf1 = AO_wf1 + all_modes(:,:,n_mode)*y_w;
-                            AO_corr = [AO_corr; n_mode, y_w];
+                            if ~reuse
+                                y_w = ao_wf1.fit_fx{n_mode}(Z(n_point));
+                                y_cache{z_grp(n_point)}(n_mode) = y_w;
+                                AO_wf1 = AO_wf1 + all_modes(:,:,n_mode)*y_w;
+                            else
+                                y_w = y_cache{z_grp(n_point)}(n_mode);
+                            end
+                            AO_corr = [AO_corr; n_mode, y_w]; %#ok<AGROW>
                         end
                     end
                     temp_phase = temp_phase + AO_wf1;
@@ -37,7 +50,11 @@ for n_point = 1:num_points
                     elseif num_fit == 3
                         weights = fit_weights(:,2)*Z(n_point)^2 + fit_weights(:,3)*Z(n_point) + fit_weights(:,4);
                     end
-                    AO_wf1 = sum(all_modes .* reshape(weights, 1, 1, []),3);
+                    if ~reuse
+                        AO_wf1 = sum(all_modes .* reshape(weights, 1, 1, []),3);
+                    else
+                        AO_wf1 = 0;
+                    end
                     AO_corr = [fit_weights(:,1), weights];
                     AO_corr(AO_corr(:,2) == 0,:) = [];
                     temp_phase = temp_phase + AO_wf1;
@@ -52,6 +69,10 @@ for n_point = 1:num_points
                 temp_phase = temp_phase + reg1.AO_wf;
             end
         end
+    end
+    if reuse
+        AO_phase(:,:,n_point) = AO_phase(:,:,n_first);
+        continue
     end
     if reg1.zero_outside_phase_diameter
         temp_phase(~reg1.holo_mask) = 0;

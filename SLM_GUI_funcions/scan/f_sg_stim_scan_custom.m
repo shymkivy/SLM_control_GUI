@@ -39,6 +39,7 @@ pause(0.01)
 cont1 = input('Ready to start custom stim scan; Press [y] to start:', 's');
 if strcmpi(cont1 , 'y')
     tic;
+    last_change_time = 0;
     disp('Running...');
     while imaging
         cur_stim_time_ms = round(toc*1000+1);
@@ -55,7 +56,8 @@ if strcmpi(cont1 , 'y')
                 session.outputSingleScan((stim_type>1)*5);
             end
             SLM_stim_type = stim_type;
-            stim_times_types(n_SLM_stim,1) = toc;
+            last_change_time = toc;
+            stim_times_types(n_SLM_stim,1) = last_change_time;
             stim_times_types(n_SLM_stim,2) = stim_type;
             fprintf('Stim %d; %.0fms\n', stim_type, stim_times_types(n_SLM_stim,1)*1000);
             n_SLM_stim = n_SLM_stim + 1;
@@ -67,7 +69,7 @@ if strcmpi(cont1 , 'y')
             stim_times_types = zeros(block_size,2);
         end
         
-        if (toc -  stim_times_types(n_SLM_stim,1)) > 10
+        if (toc - last_change_time) > 10            % idle since the last stim change
             pause(0.0001);
             if ~app.InitializeimagingButton.Value
                 imaging = 0;
@@ -81,6 +83,7 @@ if strcmpi(cont1 , 'y')
         resetCounters(session);
         session.outputSingleScan(0);
     end
+    stim_times_types_all = [stim_times_types_all; {stim_times_types}];   % keep the last, partly filled block
     stim_times_types = cat(1,stim_times_types_all{:});
     stim_times_types(~sum(stim_times_types,2),:) = [];
     scan_data.stim_times_types = stim_times_types;

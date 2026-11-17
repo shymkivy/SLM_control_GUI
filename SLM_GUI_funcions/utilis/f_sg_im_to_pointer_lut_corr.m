@@ -21,7 +21,7 @@ else
             temp_holo2(:,~n_idx) = [];
 
             if numel(lut_corr) == 256
-                temp_holo_corr = lut_corr(temp_holo2+1);
+                temp_holo_corr = lut_corr(double(temp_holo2)+1);      % double: uint8 255+1 saturates (B8)
             else
                 [SLMrm, SLMrn,~] = size(lut_corr);
                 [SLMm, SLMn] = size(temp_holo2);
@@ -31,7 +31,7 @@ else
                 n_fac = SLMn/SLMrn;
                 for n_m = 1:SLMm
                     for n_n = 1:SLMn
-                        temp_holo_corr(n_m, n_n) = lut_corr(ceil(n_m/m_fac), ceil(n_n/n_fac),temp_holo2(n_m, n_n)+1);
+                        temp_holo_corr(n_m, n_n) = lut_corr(ceil(n_m/m_fac), ceil(n_n/n_fac),double(temp_holo2(n_m, n_n))+1);
                     end
                 end
             end

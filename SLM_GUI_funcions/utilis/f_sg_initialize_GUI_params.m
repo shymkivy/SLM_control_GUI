@@ -60,6 +60,26 @@ app.TriggertypeDropDown.Items = {'Trigger to GUI', 'Trigger to SLM', 'Trigger to
 
 AO_params = app.SLM_ops.AO_params;
 
+% AO acquisition (f_sg_AO_acquire_frames)
+app.ScantypeDropDown.Items = {'Per frame trigger (no counter)', 'Per frame trigger', 'Batch T-series', 'Free-running T-series'};
+app.ScantypeDropDown.Value = 'Per frame trigger (no counter)';
+if isfield(AO_params, 'scan_type')
+    app.ScantypeDropDown.Value = AO_params.scan_type;
+end
+app.TriggertimeoutEditField.Limits = [0 Inf];
+app.TriggertimeoutEditField.Value = 0;
+if isfield(AO_params, 'trigger_miss_timeout_s')
+    app.TriggertimeoutEditField.Value = AO_params.trigger_miss_timeout_s;
+end
+app.TriggertimeoutEditField.Tooltip = {'Seconds without an EOF after a trigger before it is resent (scan types with the DAQ counter only).', ...
+    '0 = never resend: waits and prints a message every 5 s (safe for long averaged frames).', ...
+    'Set it longer than one triggered frame, e.g. 2x the "longest trigger -> EOF" printed per batch.'};
+app.ScantypeDropDown.Tooltip = {'Per frame trigger (no counter): 1 trigger per pattern, PrairieView averages, post scan delay only (original)', ...
+    'Per frame trigger: same, each trigger also waits for the EOF on the DAQ counter (Trigger timeout)', ...
+    'Batch T-series: 1 trigger per T-series (tseries_frames in default ops, averaging off), SLM switches on EOF', ...
+    'Free-running T-series: one T-series for the whole run, SLM switches on EOF (needs the raw-data reader, not yet)', ...
+    'All but Per frame trigger (no counter) need the DAQ counter + EOF cable; settings: AO_params in f_SLM_default_ops.m'};
+
 app.MinZnEditField.Value = AO_params.min_Zn;
 app.MaxZnEditField.Value = AO_params.max_Zn;
 app.WeightrangeEditField.Value = AO_params.w_range;
@@ -105,12 +125,6 @@ app.PatternDropDownCtr.Items = [{'None'}, app.xyz_patterns.pat_name];
 app.PatternDropDownAI.Items = [{'None'}, app.xyz_patterns.pat_name];
 
 %%
-SLMm = ops.sdkObj.height;
-SLMn = ops.sdkObj.width;
-
-app.SLMheightEditField.Value = SLMm;
-app.SLMwidthEditField.Value = SLMn;
-
 app.ObjectiveRIEditField.Value = ops.objective_RI;
 app.TubelengthEditField.Value = ops.tube_length;
 
@@ -126,10 +140,7 @@ app.GSzfactorEditField.Value = ops.GS_z_factor;
 % blank
 app.BlankPixelValueEditField.Value = 0;
 
-% Fresnel lens
-app.FresCenterXEditField.Value = SLMn/2;
-app.FresCenterYEditField.Value = SLMm/2;
-app.FresRadiusEditField.Value = SLMm/2;
+% Fresnel lens (centre / radius: f_sg_init_slm_buffers)
 app.FresPowerEditField.Value = 1;
 app.FresCylindricalCheckBox.Value = 1;
 app.FresHorizontalCheckBox.Value = 0;
@@ -143,11 +154,6 @@ app.BlazHorizontalCheckBox.Value = 0;
 app.StripePixelPerStripeEditField.Value = 8;
 app.StripePixelValueEditField.Value = 0;
 app.StripeGrayEditField.Value = 127;
-
-% zernike
-app.CenterXEditField.Value = floor(SLMn/2);
-app.CenterYEditField.Value = floor(SLMm/2);
-app.RadiusEditField.Value = min([SLMm, SLMm])/2;
 
 %%
 % current regional buffer
@@ -177,26 +183,8 @@ f_sg_apply_AO_correction_button(app);
 app.ApplyPWcorrectionButton.Value = 1;
 f_sg_apply_PW_correction_button(app);
 
-% initialize blank image
-app.SLM_blank_phase = zeros(SLMm, SLMn);
-app.SLM_blank_pointer = f_sg_initialize_pointer(app);
-app.SLM_blank_pointer.Value = f_sg_im_to_pointer(app.SLM_blank_phase);
-
-app.SLM_phase = app.SLM_blank_phase;
-app.SLM_phase_corr = app.SLM_blank_phase;
-app.SLM_phase_corr_lut = zeros(SLMm, SLMn, 'uint8');
-
-app.SLM_image_pointer = f_sg_initialize_pointer(app);
-app.SLM_image_pointer.Value = f_sg_im_to_pointer(app.SLM_blank_phase);
-
-
-    
-% gh stuff
-app.SLM_gh_phase_preview = app.SLM_blank_phase;
-app.SLM_phase_plot = imagesc(app.UIAxesGenerateHologram, app.SLM_blank_phase+pi);
-axis(app.UIAxesGenerateHologram, 'tight');
-axis(app.UIAxesGenerateHologram, 'equal');
-app.UIAxesGenerateHologram.CLim = [0 2*pi];
+% SLM-size fields, blank image, phase buffers, upload pointer, gh preview, current coord (also on SLM switch)
+f_sg_init_slm_buffers(app);
 
 clim_x = linspace(app.UIAxesGenerateHologram.CLim(1), app.UIAxesGenerateHologram.CLim(2), size(app.UIAxesGenerateHologram.Colormap,1))/pi;
 clim_im = reshape(app.UIAxesGenerateHologram.Colormap, [1 size(app.UIAxesGenerateHologram.Colormap,1) 3]);
@@ -204,7 +192,6 @@ clim_im = reshape(app.UIAxesGenerateHologram.Colormap, [1 size(app.UIAxesGenerat
 app.SLM_image_gh_climits = imagesc(app.UIAxesColorLimits, clim_x, [], clim_im);
 axis(app.UIAxesColorLimits, 'tight');
 
-app.current_SLM_coord = f_sg_get_coords(app, 'zero');
 app.current_SLM_AO_Image = [];
 
 if ~exist(ops.save_AO_dir, 'dir')

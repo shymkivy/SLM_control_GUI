@@ -8,15 +8,7 @@ if isfield(ops, 'region_list')
     end
 end
 
-if isfield(ops, 'regions_use')
-    if ~isempty(ops.regions_use)
-        is_reg = false(numel(region_list),1);
-        for n_reg = 1:numel(region_list)
-            is_reg(n_reg) = sum(strcmpi(region_list(n_reg).reg_name, ops.regions_use));
-        end
-        region_list(~is_reg) = [];
-    end
-end
+region_list = f_sg_regions_for_slm(app, region_list);
 
 if isempty(region_list)
     region_list = ops.default_region_list;

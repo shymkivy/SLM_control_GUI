@@ -25,10 +25,9 @@ end
 if ~isempty(coord)
     reg1 = f_sg_get_reg_deets(app, app.CurrentregionDropDown.Value);
     
-    %% generate holo (need to apply AO separately for each) 
-    coord_corr = f_sg_coord_correct(reg1, coord);
-    
-    [SLM_phase, ~, ~, ~, ~] = f_sg_xyz_gen_SLM_phase(app, coord_corr, reg1, 0, app.XYZpatalgotithmDropDown.Value);
+    %% generate holo (need to apply AO separately for each)
+    % XYZ calibration applied once, inside gen_SLM_phase, as on Upload (untransformed: turn Apply XYZ calibration off)
+    [SLM_phase, ~, ~, ~, ~] = f_sg_xyz_gen_SLM_phase(app, coord, reg1, 0, app.XYZpatalgotithmDropDown.Value);
     
 %     coord0.xyzp = [0 0 0];
 %     coord0.weight = 1;         

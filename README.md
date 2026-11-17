@@ -19,6 +19,7 @@ req: image processing toolbox
 1. Align the laser polarization to SLM
 2. LUT calibration, global plus global/regional correction if using different wavelengths simultaneously
 3. XYZ affine transform calibration for coordinate rotation, beam xyz offset for alignment of two beams, and axial x/z and y/z offsets
+   - Lateral calibration GUI, "Correct current calib": take the bead images with the current XYZ calibration applied; the saved matrix is then the fitted correction followed by the current one. The current matrix is the one for the GUI's SLM + objective + Current region. Off = calibrate from scratch (bead images without XYZ calibration).
 4. Adaptive Optics corrections (with large image of SLM at pupil plane can have significant z dependent aberrations)
 
 # LUT calibration and correction
@@ -26,6 +27,9 @@ SLM will require a LUT calibration file, either global(.lut) or regional(.txt) t
 LUT calibration file should be placed in 'SLM_calibration/lut_calibration/' dir. In 'f_SLM_GIU_default_ops.m' it can be specified under 'SLM_params(1).lut_fname' parameter.
 LUT correction files can be used to load corrections to hologram ahead of application of LUT calibration file. This allows the use of single global lut and multiple wavelengths in different regions of SLM by applying local correction for each wavelength. Also using lut correction with global lut can speed up upload time by avoiding regional(.txt) lut.
 LUT correction files for each LUT calibration file should be placed in a subdirectory with the name of LUT calibration file 'SLM_calibration/lut_calibration/linear/'
+`SLM_lut_s1_run_calibration.m` with `ops.lut_correction_fname` set (calibrating on top of a correction): the prior correction is applied exactly as the GUI applies it (same region orientation). Before 11-06 it was applied upside-down, so corrections made that way (e.g. the `corr2` files) were measured with a mirrored prior.
+`SLM_lut_s23_from_photodiode_region.m` (photodiode run → LUT corrections): a 1-region run also writes a new `.LUT`, built from the LUT used during the run, read from `lut_dir` (setting at the top; empty = the LUT folder saved in the data, which may be another PC's path). A prior correction's grid size is taken from its array, so older `_sub_region_corr.mat` files that say 8×8 for any grid still work; new ones save the real grid. Data files from 2021 (SLM fields stored on `ops` itself) are read too.
+The LUT dropdown loads the chosen LUT on the SLM and switches the LUT correction list to that LUT's folder; Activate then also uses that LUT. A region whose LUT correction isn't in the new LUT's folder is set to none (printed); switching back does not restore it (pick it again in the region editor).
 
 # Parameters
 
@@ -35,6 +39,12 @@ Basic parameters may need to be changed inside "f_SLM_GUI_default_ops.m"
 3. "ops.effective_NA" effects the defocus distance and needs to be adjusted for specific objective (calibrate with beads)
 4. "ops.NI_DAQ_dvice" channel name and appropriate AO, AI, and counter channels need to be specified and connected to 2p microscope. "End of Frame" trigger from microscope goes into counter and used for fast updating of SLM patterns following the end of frames. AO from DAQ controlled by GUI goes into microscope trigger in (for scanning with triggering of every frame). AI channel will be used to read what stimulation pattern is supposed to be uploaded at the time of scan.
 5. There is a "default roi list" which refers to regions of the SLM that will be used independently. Each region will need a "lateral_affine_transform" file located in "\SLM_microscope_GUI\SLM_calibration\xyz_calibration\", otherwise erase the specified file names.
+5b. Wavefront correction (WFC, Meadowlark's flatness file): set `SLM_params(idx).WFC_fname` (an 8-bit grayscale image of the SLM's full size, in the LUT folder) (`''` = none, the default for every SLM) and `WFC_wavelength` (nm it was measured at; `[]` = read from "at<nm>" in the file name, e.g. "at1064"; a WFC with neither is refused). It is loaded with the calibrations and added **in phase, before the regional LUT correction and the SLM's LUT**, scaled to each region's wavelength (WFC_wavelength / region wavelength), so every uploaded, scanned, AO and Zernike pattern includes it (not added at write time). The **WFC dropdown** (Parameters tab, next to LUT) lists the files in the LUT folder with "WFC" in the name; choosing one sets it for the SLM in use (wavelength from "at<nm>" in the name, else `WFC_wavelength`), rebuilds the blank and re-uploads the current pattern; a file that doesn't match the SLM size is refused and the dropdown goes back; None = no WFC. The choice lasts the session (the startup default is `WFC_fname`). Blank shows the WFC as measured. LUT calibrations are done without it. AO corrections made without the WFC already include the SLM's low-order flatness error: with a WFC, redo the AO calibration with it on. The AO tab's test-hologram "Upload hologram" sends the raw phase (no LUT correction, no WFC).
+6. "Output SLM external trigger" (Parameters tab): the SLM controller sends a trigger-out pulse with each image write (Write_image external pulse flag); kept across Activate and SLM switches. Off at startup.
+   SLM type: the GUI starts with "ops.SLM_type". The SLM type dropdown switches to another SLM from "SLM_params": SDK, LUT, image size and buffers, regions and corrections all follow; if the SLM was active, the old one is closed, the new one activated and blanked. If the new SLM's SDK can't be set up (SDK folder / LUT missing), it stays on the old one and prints why.
+7. Regions per SLM: the region list is shared; each SLM uses the ones in its "SLM_params.regions_use" (e.g. BNS512: only 'Full SLM'). Region parameters (NA, wavelength, correction files, "Zero outside phase diameter") are stored per SLM + objective + region; edits in the region editor take effect after "Save region".
+   - "Save ops" / "Load ops" write / read "SLM_GUI_local_ops.mat" in the GUI folder (regions, region parameters, pattern groups, selections). Load keeps only the regions the current SLM uses and prints what it changed (a saved region or group this SLM doesn't use is not selected).
+   - A pattern group made for a region the current SLM doesn't use can't be selected: the GUI prints why and stays on the shown group.
 
 # XYZ patterns
 There are 3 levels of organization
@@ -42,8 +52,61 @@ There are 3 levels of organization
 2. Pattern is a collection of points that will be generated simultaneously
 3. Pattern group is a collection of patterns that can be uploaded in some sequence during a scan and with stimulation.  
 
+The View phase / View fft buttons show the hologram Upload would send (XYZ calibration applied, AO not). To see the pattern without the XYZ calibration (spots at the typed coordinates), turn Apply XYZ calibration off.
+
 # Scan
-Here one can select a saved pattern group for volumetric and/or multiplexed imaging
+Here one can select a saved pattern group for volumetric and/or multiplexed imaging.
+
+Which scan runs depends on two settings:
+- **Imaging pattern** (`PatternDropDownCtr`)
+- **Stim pattern** (`PatternDropDownAI`), with its **stim control source**: AI input or Custom stim
+
+The SLM uses two cues:
+- **When to change the imaging plane:** the microscope's "End of Frame" (EOF) trigger.
+- **Which stimulation pattern to show:** an AI voltage, or a custom stim trace.
+
+The stim choice is independent of the imaging plane. But both regions are on one SLM, so every change is a single full-frame upload with both halves. Every combination (plane × stim) is precomputed before the scan starts.
+
+**DAQ interface:** `ops.NI_DAQ_interface` in `f_SLM_default_ops.m`:
+- `'auto'` (default): the new `daq("ni")` interface on MATLAB R2020a or newer, otherwise the old `daq.createSession`;
+- `'session'` / `'daq'`: force one. If a scan behaves differently with the new interface, set `'session'` to get the previous behaviour back.
+
+`app.DAQ_session` is an `f_sg_DaqIF`, which offers the same `inputSingleScan` / `outputSingleScan` / `resetCounters` for both interfaces, so the scans don't depend on the interface.
+
+**DAQ channels:** Initialize DAQ prints the interface and the channels it got (e.g. `DAQ (daq interface) channels: ctr0 + ai0 + ao0`). If a channel fails, it prints the reason. Each scan checks the ones it needs before it starts (`f_sg_daq_require`), and otherwise says which channel is missing and doesn't start:
+- imaging, Trigger to GUI / both, and the Zernike scan: the counter;
+- stim modes: AO (stim marker), plus AI for AI input;
+- AO optimization: AO (trigger), plus the counter except for 'Per frame trigger (no counter)'.
+
+The AI value is read wherever it sits among the inputs (`f_sg_daq_status`), so stim still works if the counter channel couldn't be added.
+
+Imaging only, **Trigger type** dropdown:
+
+| Trigger type | Cue | Wiring | Function | Status |
+|---|---|---|---|---|
+| **Trigger to GUI** | each EOF edge advances the DAQ counter; the GUI then uploads the next plane, and the SLM shows it at its next refresh | microscope EOF → DAQ counter (`ctr0`) | `f_sg_EOF_Zscan` | **standard, used for experiments** |
+| Trigger to SLM | the next plane is preloaded with the SLM trigger armed (`sdkObj.wait_For_Trigger = 1`); the SLM flips on EOF by itself, `ImageWriteComplete` = 0 tells the GUI, which preloads the one after | microscope EOF → SLM trigger input; no DAQ | `f_sg_EOF_Zscan_trig(..., 0)` | **untested on the rig** (fixed 11-04; before, the trigger was never armed) |
+| Trigger to both | as Trigger to SLM, and after every flip the DAQ counter must equal the flip count; a missed or extra trigger stops the scan (the data so far is saved, with the reason in `scan_data.stop_reason`) | EOF → SLM trigger input **and** DAQ counter | `f_sg_EOF_Zscan_trig(..., 1)` | **untested on the rig** (fixed 11-04; before, it crashed on start) |
+
+In both trigger modes, the trigger is turned off again however the scan ends, and scans per frame is 1. A fault stops the scan with a message instead of a MATLAB error: a missed or extra trigger, a first upload that doesn't complete, or an unknown `ImageWriteComplete` code. The file is still saved and the SLM restored; `scan_data.stop_reason` says why ('' = finished, 'aborted' = button released).
+
+Stim pattern selected (the stim pattern list gets a "blank" first entry: the beam pointed at `beam_dump_xy`):
+
+| Mode | Cue | Function | Notes |
+|---|---|---|---|
+| Stim only, AI input | `round(V + 1)` → pattern: 0 V = blank, 1 V = pattern 1, … | `f_sg_stim_scan` | runs until the Initialize imaging button is released; AO out = 5 V while a stim pattern (not blank) is on, 0 V at start and end; voltages outside the range clamp to the first/last pattern |
+| Stim only, Custom stim | 1 ms trace from the pattern timing settings (delay, duration, interval, jitter, repeats, order) | `f_sg_stim_scan_custom` | runs until released; AO out = 5 V while a stim pattern (not blank) is on |
+| Imaging + stim, AI input | counter for planes, `round(V/5·(N−1))` for stim (levels spread over 0–5 V) | `f_sg_EOF_Zscan_stim` | 0 V = blank; out-of-range voltages clamp; AO out = 5 V while a stim pattern is on |
+| Imaging + stim, Custom stim | counter for planes, trace starts at the first EOF | `f_sg_EOF_Zscan_stim_custom` | |
+
+DAQ channels are set in `f_SLM_default_ops.m` (`NI_DAQ_*`):
+- **counter:** EOF edges, edge count on the NI default terminal of `ctr`;
+- **AI:** single-ended, ±10 V, the stim voltage;
+- **AO:** trigger out to the microscope (AO scans) / stim indicator (stim modes).
+
+The SDK's "image write complete" check waits up to the SDK timeout (5 s) when nothing is pending, so it is not used in the working modes.
+
+However a scan ends (done, error, Ctrl+C), the Initialize imaging button is released, the lamp goes grey, the DAQ AO goes to 0 V and the SLM goes back to the image from before the scan. On an error the GUI prints "Scan failed: …", saves `mpl_scan_<time>_FAILED.mat` (patterns, settings, error report; not the frame times) and shows the full error. Scans over 2 GB are saved as MAT v7.3.
 
 # Generate Hologram
 This is designed to upload any of the provided holograms to any region of SLM. 
@@ -79,6 +142,35 @@ On microscope side (works with PrairieView):
 To start:
 1. Start microscope scan, which will be waiting for trigger
 2. press "Start optimization scan" in SLM_GUI
+
+Trigger pacing (`f_sg_scan_triggered_frame`; settings in `f_SLM_default_ops.m`, `AO_params`):
+- The Scan type decides. 'Per frame trigger (no counter)' = post scan delay only, the counter is ignored (as before), and a missed trigger shows up as "Waiting for frame N of M". 'Per frame trigger' (and the T-series types) also wait for each frame's EOF on the DAQ counter.
+- The counter types stop at the start if the counter isn't the first DAQ channel. On the first trigger of a run they check the EOF cable: a new frame file but no EOF → "the microscope EOF cable is not connected".
+- Any type stops at the start if the DAQ AO channel (the trigger) isn't initialized.
+- **Trigger timeout** field (AO auto optimization scan panel, start value `trigger_miss_timeout_s`, default 0):
+  - **0 = never resend**: the GUI waits for the EOF and prints "No EOF N s after the trigger … still waiting" every 5 s. Long averaged frames (30–120 averages, several seconds) are safe; a real skip shows up where it happened.
+  - **> 0**: no EOF this long after a trigger → the trigger was missed, resend. It must be longer than your longest frame, or a slow frame is resent and may be recorded twice.
+  - Each batch prints "longest trigger -> EOF … s" to help choose it (about 2× that). Read live, like Post scan delay.
+- `trigger_max_resends` (5): then the run stops ("microscope not responding").
+- `frames_per_trigger` (0 = unknown): EOFs one trigger produces; set it to the number of averages if PrairieView sends an EOF per raw frame. The GUI then waits for the whole averaged frame, the post scan delay only has to cover the re-arm, and an extra EOF (frames out of step with patterns) or a frame that stops halfway stops the run.
+- Tuning: the safe setting is a long Post scan delay with Trigger timeout 0. To go faster: set `frames_per_trigger`, set Trigger timeout to about 2× the printed longest trigger → EOF, then lower Post scan delay until misses appear.
+- While waiting for the frame files, the GUI prints "Waiting for frame N of M" every 5 s. Releasing **Start optimization** stops any wait (the scans' abort): completed iterations are saved, and Continue scan resumes. **Continue scan** (checkbox) starts with the iteration after the last completed one and keeps the earlier corrections; with the same optimization method it also continues the schedule (Zernike order, step size, Sequential mode order), otherwise it prints that the schedule starts over. Set Num iterations above the completed count.
+- Frames are matched to patterns by file position, so the folder must hold exactly the expected number of files before and after each batch. One extra (a frame recorded twice, a stray file) stops the run: "extra frame file(s) … frames would no longer match patterns".
+- The bead is tracked in a **Bead window size** square that follows it (size + 1 px, centred on the bead; an odd value is rounded down to even). If the bead drifts near the image edge, the part of the window outside the image is filled with the frame's background (median) and the run continues; once the bead centre leaves the image it stops ("Bead left the image …"), completed iterations saved.
+- The per-mode fit figures during an optimization are saved as data too: `ao_data.mode_data_all{iteration}` in the run file (gradient methods: `mode_weight_int` = [mode, weight, intensity] per scan plus the fit settings and chosen step per mode; Grid search: its mode data). Any mode of any iteration can be re-plotted from the file: `SLM_calibration_scriptsAO_plot_run.m` (set the file or pick it, optionally iterations / modes, press Run): one figure per iteration with a subplot per mode, as live, plus a summary of chosen step and intensity gain per mode across iterations.
+- **Scan Zernike**: each frame = the current hologram (from the last XYZ upload, without AO) + the region AO if Apply AO is on + the table mode × weight. The current target must be a single point.
+- **Fit corrections** (AO panel): "modes to fit" is a list of mode numbers, e.g. `6 8 12` or `1:12`; only those modes are fit across depths (empty = all). A fit needs corrections from at least 2 depths, and per mode at 2 or more depths.
+
+**Scan type** dropdown (AO auto optimization scan panel; `f_sg_AO_acquire_frames`; settings in `AO_params`). The x/y align, mode scans, corrections check and refocus stacks all go through it:
+
+| Scan type | PrairieView | GUI | Notes |
+|---|---|---|---|
+| Per frame trigger (no counter) (default; the original) | triggered frames, averaging on | 1 trigger per pattern + post scan delay | no counter needed |
+| Per frame trigger | triggered frames, averaging on | 1 trigger per pattern, waits for its EOF (Trigger timeout, `frames_per_trigger`) + post scan delay | needs the DAQ counter + EOF cable |
+| Batch T-series | T-series of `tseries_frames` frames, started by trigger, **averaging off** | 1 trigger per T-series; the SLM switches every `frames_per_pattern` EOFs; the last frame of each T-series is padding; long batches are split | needs the DAQ counter and a PrairieView T-series that starts on a trigger (each triggered T-series is converted to TIFF when it ends); a different number of frames stops the run; post scan delay = re-arm wait between T-series |
+| Free-running T-series | one long T-series, **averaging off**, not running when you press Start | starts the T-series once (x/y align); the SLM switches every `frames_per_pattern` EOFs; file = start file count + EOF number | **not usable yet**: PrairieView converts a T-series to TIFF only when imaging ends, so this needs a raw-data (RAWDATA) reader; it stops with that message. Logic tested with a fake that writes TIFFs live |
+
+In the T-series types the GUI averages each pattern's frames after dropping the first `drop_first_frames` (default 1). The frame during which the SLM switches is mixed. The refocus / corrections schedule counts patterns, as in the original. Tested with a fake PrairieView (`SLM_GUI_python/tests/matlab/ao_acquire/run_ao_acquire.m`); not yet on the rig.
 
 # Associated article:
 

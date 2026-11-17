@@ -34,7 +34,7 @@ while imaging
     scan1 = inputSingleScan(session);
     scan_frame = scan1(1)+1;
     if frame_start_times(2)
-        cur_stim_time_ms = round((toc - frame_start_times(2))*1000);
+        cur_stim_time_ms = round((toc - frame_start_times(2))*1000) + 1;   % 1-based, as f_sg_stim_scan_custom
         if cur_stim_time_ms > len_stim_trace
             stim_type = 1;
         else

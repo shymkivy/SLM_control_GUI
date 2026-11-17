@@ -82,7 +82,9 @@ if sum(isaxial)
     xyz_affine_tf_mat(3,1:2) = [pred_coord_x pred_coord_y];
 end
 %%
-xyz_affine_calib.xyz_affine_tf_mat = initial_tf_mat*xyz_affine_tf_mat;
+% beads imaged with initial_tf_mat applied: input*initial*T = displacement was fitted as input*L,
+% so the corrected matrix (input*M*T = input) is inv(L)*initial (coords are row vectors: coord*M)
+xyz_affine_calib.xyz_affine_tf_mat = xyz_affine_tf_mat*initial_tf_mat;
 
 xyz_affine_calib.calib_ops = calib_ops;
 

@@ -11,7 +11,10 @@ if strcmpi(ops.SLM_params_use.SDK_ver, '4851')
 elseif strcmpi(ops.SLM_params_use.SDK_ver, '4857')
     ops.sdkObj = sdk4857(ops.SLM_params_use);
 else
-    error("SLM object for sdk_ver '%s' doesn't exist", ops.SDK_ver);
+    error("SLM object for sdk_ver '%s' doesn't exist", ops.SLM_params_use.SDK_ver);
+end
+if isfield(ops, 'external_Pulse')       % "Output SLM external trigger" checkbox (f_sg_set_slm_out_trig)
+    ops.sdkObj.external_Pulse = ops.external_Pulse;
 end
 
 ops.sdkObj.init();

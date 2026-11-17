@@ -15,22 +15,16 @@ for n_fl = 1:numel(lateral_calib_fnames)
 end
 ops.xyz_corrections_list = [{'None'}, {[]}; ops.xyz_corrections_list];
 
-%% load Zernike files
+%% Zernike (AO) files: names only; the region's file is loaded when used (f_sg_AO_compute_wf)
 AO_fnames = f_sg_get_file_names(ops.AO_correction_dir, '*AO_corr*.mat', false);
 ops.AO_corrections_list = cell(numel(AO_fnames),2);
-for n_fl = 1:numel(AO_fnames)
-    ops.AO_corrections_list{n_fl, 1} = AO_fnames{n_fl};
-    ops.AO_corrections_list{n_fl, 2} = load([ops.AO_correction_dir '\' AO_fnames{n_fl}]);
-end
+ops.AO_corrections_list(:,1) = AO_fnames;
 ops.AO_corrections_list = [{'None'}, {[]}; ops.AO_corrections_list];
 
-%% load point weight files
+%% point weight files: names only; loaded when used (f_sg_compute_pw_corr)
 pw_fnames = f_sg_get_file_names(ops.point_weight_correction_dir, '*pw_corr*.mat', false);
 ops.pw_corrections_list = cell(numel(pw_fnames),2);
-for n_fl = 1:numel(pw_fnames)
-    ops.pw_corrections_list{n_fl, 1} = pw_fnames{n_fl};
-    ops.pw_corrections_list{n_fl, 2} = load([ops.point_weight_correction_dir '\' pw_fnames{n_fl}]);
-end
+ops.pw_corrections_list(:,1) = pw_fnames;
 ops.pw_corrections_list = [{'None'}, {[]}; ops.pw_corrections_list];
 
 %% check if specified files exist, and erase if not
@@ -53,6 +47,9 @@ app.LUTcorrectionDropDown.Items = app.lut_corrections_list(:,1);
 app.XYZaffinetransformDropDown.Items = ops.xyz_corrections_list(:,1);
 app.AOcorrectionDropDown.Items = ops.AO_corrections_list(:,1);
 app.PointweightcorrectionDropDown.Items = ops.pw_corrections_list(:,1);
+
+%% wavefront correction of this SLM (if any), loaded once
+[ops.WFC_full, ops.WFC_wavelength] = f_sg_load_wfc(ops);
 
 %%
 app.SLM_ops = ops;

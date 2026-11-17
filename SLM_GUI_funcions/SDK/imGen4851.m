@@ -62,7 +62,7 @@ classdef imGen4851 < handle
             else
                 calllib('ImageGen', 'Generate_Stripe', pointer, ops.height, ops.width,...
                     pixelValOne, pixelValTwo, pixelPerStripe);
-                val2 = reshape(pointer.Value, ops.width, ops.height)';
+                val2 = reshape(pointer.Value, ops.height, ops.width)';   % buffer = W rows x H cols, row-major = this H x W image (B19: was W,H, scrambled unless square)
                 pointer.Value = reshape(val2, [],1);
             end
         end

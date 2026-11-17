@@ -1,5 +1,11 @@
 function SLM_phase = f_sg_xyz_gen_holo_MGS(app, coord, reg1)
 
+% pair the previous upload's Initialize_HologramGenerator with its Destruct before making a new one (C8)
+if isfield(app.SLM_ops, 'igObj') && isobject(app.SLM_ops.igObj) && isvalid(app.SLM_ops.igObj) && app.SLM_ops.igObj.HGinitiated
+    app.SLM_ops.igObj.destructHologramGenerator();
+    app.SLM_ops.igObj.HGinitiated = 0;
+end
+
 app.SLM_ops = f_imageGen_load(app.SLM_ops);
 app.SLM_ops.igObj.init(reg1.SLMm, reg1.SLMn);
 
