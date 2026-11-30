@@ -26,9 +26,9 @@ im_amp = abs(fftshift(fft2(SLM_complex_wave./defocus_cpx)).^2);
 %sum(im_amp(:))
 %im_amp = abs(im1)/prod(dims);
 
-% fft output, first value is baseline (0, 0), the middle of remainder is N/2 freq
+% fftshift puts zero freq at floor(N/2)+1; floor keeps odd N exact (was half a bin off)
 dims = size(im_amp);
-x_lab = round(((1:dims(2))-(dims(2)/2)-1)/2/dims(2)*ph_d,2);
-y_lab = round(((1:dims(1))-(dims(1)/2)-1)/2/dims(1)*ph_d,2);
+x_lab = round(((1:dims(2))-floor(dims(2)/2)-1)/2/dims(2)*ph_d,2);
+y_lab = round(((1:dims(1))-floor(dims(1)/2)-1)/2/dims(1)*ph_d,2);
 
 end
