@@ -50,7 +50,7 @@ if manual_selection
     if  manual_method ==1 
         min_max_min_ind = if_manual_sel1(lut_trace_s, params);
     elseif manual_method == 2
-        window_range = if_manual_sel2();
+        window_range = if_manual_sel2(numel(lut_trace_s));
         min_max_min_ind2 = if_fit_peaks(lut_trace_s(window_range(1):window_range(2)), extend_mins);
         min_max_min_ind = min_max_min_ind2 + window_range(1)-1;
     end
@@ -106,10 +106,11 @@ if params.order
 else
     title('Zero order, select first max for 0 pi');
 end
+% the plot's x axis is px = 1:N, so a click is already an index (was +1); windows clamped to the trace (edge clicks crashed)
 [x,~] = ginput(1);
-x = round(x)+1;
-[~, min_ind1] = min(lut_trace_s((x-peak_buff):(x+peak_buff)));
-min_max_min_ind(1) = min_ind1 + x - peak_buff - 1;
+win = if_win(x, peak_buff, numel(lut_trace_s));
+[~, min_ind1] = min(lut_trace_s(win));
+min_max_min_ind(1) = win(min_ind1);
 
 if params.order
     title('First order, select max for 1 pi');
@@ -117,9 +118,9 @@ else
     title('Zero order, select min for 1 pi');
 end
 [x,~] = ginput(1);
-x = round(x)+1;
-[~, max_ind] = max(lut_trace_s((x-peak_buff):(x+peak_buff)));
-min_max_min_ind(2) = max_ind + x - peak_buff - 1;
+win = if_win(x, peak_buff, numel(lut_trace_s));
+[~, max_ind] = max(lut_trace_s(win));
+min_max_min_ind(2) = win(max_ind);
 
 if params.order
     title('First order, select second min for 2 pi');
@@ -127,21 +128,28 @@ else
     title('Zero order, select second max for 2 pi');
 end
 [x,~] = ginput(1);
-x = round(x)+1;
-[~, min_ind2] = min(lut_trace_s((x-peak_buff):(x+peak_buff)));
-min_max_min_ind(3) = min_ind2 + x - peak_buff - 1;
+win = if_win(x, peak_buff, numel(lut_trace_s));
+[~, min_ind2] = min(lut_trace_s(win));
+min_max_min_ind(3) = win(min_ind2);
 end
 
-function window_range = if_manual_sel2()
-% selects window
+function win = if_win(x, peak_buff, n)
+% indices around a click, inside 1..n
+c = min(max(round(x), 1), n);
+win = max(c - peak_buff, 1):min(c + peak_buff, n);
+end
+
+function window_range = if_manual_sel2(n)
+% selects window (clicks are indices: px = 1:N), clamped to 1..n
 window_range = zeros(2,1);
 title('Select fitting window left');
 [x,~] = ginput(1);
-window_range(1) = round(x)+1;
+window_range(1) = min(max(round(x), 1), n);
 
 title('Select fitting window right');
 [x,~] = ginput(1);
-window_range(2) = round(x)+1;
+window_range(2) = min(max(round(x), 1), n);
+window_range = sort(window_range);
 end
 
 %%

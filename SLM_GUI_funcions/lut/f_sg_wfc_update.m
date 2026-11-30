@@ -25,7 +25,8 @@ catch err
     if isempty(old_name); app.WFCDropDown.Value = 'None'; else; app.WFCDropDown.Value = old_name; end
     return
 end
-app.SLM_ops.SLM_params_use = p;
+f_sg_set_slm_field(app, 'WFC_fname', p.WFC_fname);           % store too: kept on SLM switch / Save ops
+f_sg_set_slm_field(app, 'WFC_wavelength', p.WFC_wavelength);
 app.SLM_ops.WFC_full = wfc;
 app.SLM_ops.WFC_wavelength = wfc_wavelength;
 app.SLM_blank_pointer.Value = reshape(f_sg_blank_lut(app)', [], 1);

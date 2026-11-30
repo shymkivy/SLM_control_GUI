@@ -20,10 +20,9 @@ if was_on
     end
 end
 
-%% new SLM params: SDK, LUT and size read SLM_params_use (f_SLM_initialize, f_sg_set_lut)
+%% new SLM params (its store entry): SDK, LUT and size read SLM_params_use (f_SLM_initialize, f_sg_set_lut)
 SLM_params = app.SLM_ops.SLM_params(strcmpi({app.SLM_ops.SLM_params.SLM_name}, new_type));
 app.SLM_ops.SLM_type = new_type;
-app.SLM_ops = f_copy_fields(app.SLM_ops, SLM_params);       % regions_use etc.
 app.SLM_ops.SLM_params_use = SLM_params;
 
 f_sg_lut_load_list(app);
@@ -51,32 +50,8 @@ catch err
     return
 end
 
-%%
-f_sg_load_region_list(app);
-
-%%
-% first save region object params before reloading
-
-for n_par = 1:numel(app.region_obj_params)
-    temp_data = app.region_obj_params(n_par);
-
-    idx_SLM_name = strcmpi(temp_data.SLM_name, {app.SLM_ops.region_params.SLM_name});
-    idx_obj_name = strcmpi(temp_data.obj_name, {app.SLM_ops.region_params.obj_name});
-    idx_reg_name = strcmpi(temp_data.reg_name, {app.SLM_ops.region_params.reg_name});
-
-    idx_joint = and(and(idx_SLM_name, idx_obj_name), idx_reg_name);
-
-    if sum(idx_joint)
-        fields1 = fields(app.SLM_ops.region_params(idx_joint));
-        for n_fl = 1:numel(fields1)
-            app.SLM_ops.region_params(idx_joint).(fields1{n_fl}) = temp_data.(fields1{n_fl});
-        end
-    else
-        warning('Cannot update region data in f_sg_update_params_SLM, line 61ish');
-    end
-end
-% load new reg params
-f_sg_load_load_regobj_params(app);
+%% SLM in use + its region view; region params stay in the store (every SLM, edits kept)
+f_sg_select_slm(app, new_type);
 
 %%
 f_sg_load_calibration(app);
@@ -106,7 +81,11 @@ end
 end
 
 function f_sg_slm_activate(app)
-% as the Activate button, then blank (known state)
+% as the Activate button, then blank (known state); not with a placeholder LUT (f_sg_set_lut)
+if isfield(app.SLM_ops, 'lut_missing') && app.SLM_ops.lut_missing
+    fprintf('%s not re-activated: its configured LUT was not found; pick a LUT, then Activate\n', app.SLM_ops.SLM_type);
+    return
+end
 app.SLM_ops = f_SLM_initialize(app.SLM_ops);
 if app.SLM_ops.sdkObj.SDK_created
     app.ActivateSLMLamp.Color = [0.00,1.00,0.00];

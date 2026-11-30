@@ -1,4 +1,8 @@
-function ops = f_SLM_initialize(ops)
+function ops = f_SLM_initialize(ops, start)
+% start = 0: SDK object only (size), not started (startup with a missing LUT, f_sg_set_lut)
+if nargin < 2
+    start = 1;
+end
 
 %% SLM params
 if ~exist('ops', 'var')
@@ -17,7 +21,9 @@ if isfield(ops, 'external_Pulse')       % "Output SLM external trigger" checkbox
     ops.sdkObj.external_Pulse = ops.external_Pulse;
 end
 
-ops.sdkObj.init();
+if start
+    ops.sdkObj.init();
+end
 
 %% set default SLM if not specified
 % if ~isfield(ops, 'SLM_type')

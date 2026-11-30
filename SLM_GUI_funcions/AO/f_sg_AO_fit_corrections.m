@@ -1,6 +1,9 @@
 function f_sg_AO_fit_corrections(app)
 
 reg1 = f_sg_get_reg_deets(app, app.CurrentregionDropDown.Value);
+if isstruct(reg1.AO_wf) && isfield(reg1.AO_wf, 'incompatible_msg')
+    error(reg1.AO_wf.incompatible_msg);         % old-format AO file (f_sg_AO_compute_wf)
+end
 
 ao_data = reg1.AO_wf.AO_data;
 
@@ -30,7 +33,8 @@ if app.save_fit_weightsCheckBox.Value
     reg1.AO_wf.fit_weights = AO_correction.fit_weights;
     reg1.AO_wf.fit_eq = AO_correction.fit_eq;
     reg1.AO_wf.fit_fx = AO_correction.fit_fx;
-    
+    reg1.AO_wf.fit_defocus_comp = AO_correction.fit_defocus_comp;     % Compensate z follows the refit too (0 = none), as on load
+
     maxZn = ceil((-1 + sqrt(1 + 4*max_modes*2))/2)-1;
     zernike_nm_all = f_sg_get_zernike_mode_nm(0:maxZn);
     reg1.AO_wf.all_modes = f_sg_gen_zernike_modes(reg1, zernike_nm_all);

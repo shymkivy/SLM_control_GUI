@@ -39,7 +39,7 @@ end
 
 %%
 for n_scan = 1:num_scans
-    deets_all{n_scan} = f_get_PFS_deets_fast(mode_data(n_scan).im, [params.sigma_pixels, params.sigma_pixels], params.intensity_win);
+    deets_all{n_scan} = f_get_PFS_deets_fast(mode_data(n_scan).im, [params.sigma_pixels, params.sigma_pixels], params.intensity_win, params.centre_prior_sigma, params.reg_subtract_bg);
     fnames = fieldnames(deets_all{1,1});
     for n_fl = 1:numel(fnames)
         mode_data(n_scan).(fnames{n_fl}) = deets_all{n_scan}.(fnames{n_fl});

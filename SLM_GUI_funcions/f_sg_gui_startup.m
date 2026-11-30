@@ -39,7 +39,7 @@ f_sg_load_default_ops(app);
 f_sg_load_calibration(app);
 f_sg_reg_update(app);
 
-app.SLM_ops = f_SLM_initialize(app.SLM_ops);
+app.SLM_ops = f_SLM_initialize(app.SLM_ops, ~app.SLM_ops.lut_missing);   % LUT not found: not activated (f_sg_set_lut)
 if app.SLM_ops.sdkObj.SDK_created
     app.ActivateSLMButton.Value = 1;
     app.ActivateSLMLamp.Color = [0.00,1.00,0.00];
@@ -53,6 +53,10 @@ refocus_tip = ['AO optimization refocus: z range scanned around the bead (dist) 
     'compensation data and is left out of that fit in AO_correction_fit)'];
 app.RefocusdistumEditField.Tooltip = refocus_tip;
 app.RefocusnumstepsEditField.Tooltip = refocus_tip;
+app.AcceptanceminthreshEditField.Tooltip = ['Sequential: keep a mode''s fix only if the verify scan after it changes ' ...
+    'the bead intensity by at least this fraction (after/before - 1). -0.02 tolerates a 2% drop, 0 rejects any ' ...
+    'drop, 0.01 keeps only gains of 1% or more; -Inf keeps every fix (as before). A rejected fix is taken off ' ...
+    '(good_correction 0, change in ao_data.verify_change); the step size and the layer check are unchanged'];
 
 %f_sg_ops_load(app);
 

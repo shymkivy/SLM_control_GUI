@@ -1,12 +1,9 @@
 clear;
 close all;
 
-addpath('C:\Users\ys2605\Desktop\stuff\SLM_GUI\SLM_control_GUI\SLM_calibration_scripts\calibration_functions\');
-
-%% load stuff for testing
-
-fname = 'C:\Users\ys2605\Desktop\stuff\SLM_GUI\SLM_calibration\lut_calibration\linear2.lut';
-lut_array = f_SLM_read_lut(fname);
+addpath(fullfile(fileparts(mfilename('fullpath')), 'calibration_functions'));      % f_SLM_write_lut
+% (the old 'load stuff for testing' read linear2.lut, which doesn't exist, and was overwritten below anyway)
+% NOTE: fname_save below is the 1920's global LUT in use: writing it replaces that file
 
 %% generate smaller linear lut version for higher sampling of voltage values
 % bns linear lut is 11 bit not 12? (0-2047)

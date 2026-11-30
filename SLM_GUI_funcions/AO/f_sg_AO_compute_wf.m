@@ -15,6 +15,15 @@ if app.ApplyAOcorrectionButton.Value
         wf_out = [];
     else
         data = load([app.SLM_ops.AO_correction_dir '\' reg_params.AO_correction_fname]);
+        % only the current format (AO_correction struct with AO_data) can be applied; older files used to give no AO
+        % (silently) or crash. Marked here, without stopping startup; f_sg_AO_get_z_corrections refuses to apply it
+        if ~isfield(data, 'AO_correction') || ~isstruct(data.AO_correction) || ~isfield(data.AO_correction, 'AO_data')
+            msg = sprintf('Incompatible AO correction format: %s (region %s). Pick another AO correction or None', ...
+                reg_params.AO_correction_fname, reg_params.reg_name);
+            fprintf('%s\n', msg);
+            wf_out = struct('incompatible_msg', msg);
+            return
+        end
         if isstruct(data.AO_correction)
             wf_out = struct;
             AO_corr1 = data.AO_correction;

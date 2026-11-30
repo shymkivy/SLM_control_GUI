@@ -2,8 +2,15 @@ function f_sg_pat_save(app)
 
 idx1 = strcmpi(app.PatterngroupDropDown.Value, {app.xyz_patterns.pat_name});
 
+% a new name must not be another group's (as Add group): duplicates break every lookup by name (scan, selection)
+new_name = app.GroupnameEditField.Value;
+if any(strcmpi(new_name, {app.xyz_patterns(~idx1).pat_name}))
+    fprintf('Group name ''%s'' already exists: pick a unique name (Save group not done)\n', new_name);
+    return
+end
+
 if sum(idx1)
-    app.xyz_patterns(idx1).pat_name = app.GroupnameEditField.Value;
+    app.xyz_patterns(idx1).pat_name = new_name;
     app.xyz_patterns(idx1).xyz_pts = app.UIImagePhaseTable.Data;
     app.xyz_patterns(idx1).SLM_region = app.CurrentregionDropDown.Value;
 

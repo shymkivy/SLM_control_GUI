@@ -25,7 +25,7 @@ ao_temp.im_n_idx = round(((-ao_params.bead_im_window/2):(ao_params.bead_im_windo
 
 ao_temp.bead_im = f_sg_AO_crop_window(frames(:,:,num_frames), ao_temp.im_m_idx, ao_temp.im_n_idx);
 ao_temp.frame_mn = [size(frames,1), size(frames,2)];    % bead centre must stay inside (scan_optimization)
-deets_pre = f_get_PFS_deets_fast(ao_temp.bead_im, [ao_params.sigma_pixels, ao_params.sigma_pixels]);
+deets_pre = f_get_PFS_deets_fast(ao_temp.bead_im, [ao_params.sigma_pixels, ao_params.sigma_pixels], [], ao_params.centre_prior_sigma, ao_params.reg_subtract_bg);
 
 ao_params.deets_pre = deets_pre;
 ao_temp.bead_mn = bead_mn;

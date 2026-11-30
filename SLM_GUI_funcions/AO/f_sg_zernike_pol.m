@@ -4,14 +4,9 @@ function [Z_nm, n, m] = f_sg_zernike_pol(rho, theta, n, m)
 % m = -1;
 % n = 3;
 
-if n < 0
-   n = abs(n);
-   warnign('For zernike polynomials n must be n>=0; n was made positive');
-end
-
-if abs(m) > n
-   m = m/abs(m)*n;
-   warning('For zernike polynomials m must be abs(m) >= n; m was modified');
+% an invalid mode is broken input (a corrupt Zernike table): stop, never apply another mode instead
+if n < 0 || abs(m) > n || mod(n - abs(m), 2) ~= 0 || n ~= round(n) || m ~= round(m)
+   error('Invalid Zernike mode n=%g, m=%g: need integers with n >= 0, |m| <= n and n - |m| even', n, m);
 end
 
 m_p = abs(m);

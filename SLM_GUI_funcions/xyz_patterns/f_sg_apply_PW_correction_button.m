@@ -23,7 +23,7 @@ else
     pause(0.05);
 end
 
-for n_reg = 1:numel(app.region_obj_params)
+for n_reg = find(f_sg_cur_params_mask(app))      % SLM in use only (store holds every SLM)
     app.region_obj_params(n_reg).pw_corr_data = f_sg_compute_pw_corr(app, app.region_obj_params(n_reg));
 end
 %f_sg_update_table_power(app);

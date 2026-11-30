@@ -30,7 +30,7 @@ tol1 = 2*pi - 1;
 rel_offset = f_compute_holo_offset(WFC1, tol1);
 WFC2 = WFC1 + rel_offset*2*pi;
 
-holo_corr = (WFC2)*1064/940;     % convert to new wavelength
+holo_corr = (WFC2)*wavelength_in/wavelength_out;     % convert to new wavelength (was fixed 1064/940)
 WFC_corr = angle(exp(1i * ((holo_corr)-pi)))+pi;
 
 WFC_corr_lut = uint8(WFC_corr/2/pi*256);

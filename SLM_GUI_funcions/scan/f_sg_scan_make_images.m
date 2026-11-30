@@ -21,6 +21,8 @@ if ~strcmpi(pattern, 'none')
     holo_phase_all = zeros(reg1.SLMm, reg1.SLMn, num_groups, 'uint8');
 
     
+    n_ao_ignored = 0;
+    n_beyond_all = 0;
     for n_gr = 1:num_groups
         curr_gr = groups(n_gr);
         gr_subtable = group_table(group_table.Pattern == curr_gr,:);
@@ -36,8 +38,10 @@ if ~strcmpi(pattern, 'none')
         end
         coord.W_est = sqrt(coord.I_targ1P);
 
-        [~, ~, SLM_phase_corr, ~, ~] = f_sg_xyz_gen_SLM_phase(app, coord, reg1, app.ApplyAOcorrectionButton.Value, app.XYZpatalgotithmDropDown.Value);
-        
+        [~, ~, SLM_phase_corr, ~, ~, ao_ignored, n_beyond] = f_sg_xyz_gen_SLM_phase(app, coord, reg1, app.ApplyAOcorrectionButton.Value, app.XYZpatalgotithmDropDown.Value);
+        n_ao_ignored = n_ao_ignored + ao_ignored;
+        n_beyond_all = n_beyond_all + n_beyond;
+
         %% apply ZO suppression
         if app.ApplyZOsuppressionButton.Value
             SLM_phase_corr = f_sg_apply_ZO_corr(SLM_phase_corr, reg1);
@@ -65,9 +69,24 @@ if ~strcmpi(pattern, 'none')
         % SLM_phase_corr_lut = f_sg_lut_apply_reg_corr(SLM_phase_corr, reg1);
         % 
         holo_phase_all(:,:,n_gr) = SLM_phase_corr_lut;
-        %holo_phase_all(:,:,n_gr) = f_sg_im_to_pointer(holo_phase);                
+        %holo_phase_all(:,:,n_gr) = f_sg_im_to_pointer(holo_phase);
     end
-    
+    if n_ao_ignored
+        fprintf('AO correction ignored for %d of %d patterns (multi-plane, global_GS_Meadowlark)\n', n_ao_ignored, num_groups);
+    end
+    if n_beyond_all
+        method = app.XYZpatalgotithmDropDown.Value;
+        if strcmpi(method, 'superposition')
+            what = 'wrapped to the opposite side';
+        elseif strcmpi(method, 'global_GS_Meadowlark')
+            what = 'misplaced';
+        else
+            what = 'placed at the field edge';
+        end
+        fprintf('%d points beyond the SLM max deflection (2-pixel grating, +-%g SLM units after XYZ calibration): %s (%s)\n', ...
+            n_beyond_all, reg1.phase_diameter/4, what, method);
+    end
+
     if add_blank
         %holo_zero = zeros(reg1.SLMm, reg1.SLMn, 'uint8');
 

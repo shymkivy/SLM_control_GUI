@@ -42,8 +42,9 @@ yfc = fit(z_range(~exclude1)', col_all(~exclude1), 'poly1');
 % plot(z_range, col_all)
 % plot(z_range, yfc(z_range))
 
-row_fit = round(yfr(z_range));
-col_fit = round(yfc(z_range));
+win_px = ao_params.bead_im_window+1;
+row_fit = min(max(round(yfr(z_range)), 1), win_px);     % the line fit can leave the window at the ends
+col_fit = min(max(round(yfc(z_range)), 1), win_px);
 
 y0 = zeros(num_fr,1);
 
@@ -76,7 +77,7 @@ if ao_params.plot_stuff
     subplot(2,3, 2);
     imagesc(data_sm(:,:,peak_idx1)); hold on;
     caxis(clim1);
-    plot(col_fit(peak_idx1), row_fit(z_idx_min), 'ro');
+    plot(col_fit(peak_idx1), row_fit(peak_idx1), 'ro');
     xlabel(sprintf('z=%.1f', z_range(peak_idx1)));
     subplot(2,3, 3);
     imagesc(data_sm(:,:,z_idx_max)); hold on;
@@ -98,4 +99,8 @@ if ao_params.plot_stuff
 end
 
 fprintf('New z = %.1f um\n', current_z);
+if peak_idx2 == 1 || peak_idx2 == numel(z_fit)          % best z at the end of the scanned range
+    fprintf('WARNING refocus: best z %.1f um is at the edge of the scanned range %.1f..%.1f um; the focus may be further out (larger Refocus dist?)\n', ...
+        current_z, z_range(1), z_range(end));
+end
 end

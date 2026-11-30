@@ -155,7 +155,10 @@ classdef sdk4857 < handle
                     fprintf('Uploading lut %s\n', ops.lut_path);
                     ops.val_complete = calllib('Blink_C_wrapper', 'Load_LUT_file',ops.board_number, ops.lut_path);
                 else
-                    disp('Overdrive SLM uses regional lut loaded on startup');
+                    % OverDrive Plus: re-load the regional init LUT (manual 7.4.1; the hardware LUT stays linear)
+                    fprintf('Uploading overdrive regional lut %s\n', ops.init_lut_fpath);
+                    ops.val_complete = calllib('Blink_C_wrapper', 'Load_overdrive_LUT_file', ops.init_lut_fpath);
+                    fprintf('Load_overdrive_LUT_file returned %d (not yet rig-tested: if the SLM response did not change, deactivate + activate)\n', ops.val_complete);
                 end
             end
         end

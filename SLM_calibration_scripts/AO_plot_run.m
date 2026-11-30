@@ -47,11 +47,13 @@ for it = its
             subplot(f1.UserData(1), f1.UserData(2), k); hold on;
             plot(x0, y0, 'o');
             if numel(unique(x0)) > 1
-                yf = fit(x0, y0, md.fit_type, 'SmoothingParam', md.weight_spline_smooth);
-                yf_fit = yf(x_fit);
+                s = 1;                                  % runs before 11-27 were fitted on the weight itself
+                if isfield(md, 'fit_x_scale'); s = md.fit_x_scale; end
+                yf = fit(x0*s, y0, md.fit_type, 'SmoothingParam', md.weight_spline_smooth);
+                yf_fit = yf(x_fit*s);
                 yf_reg = yf_fit.*(abs(x_fit)*-md.reg_factor/md.W_step + 1)';
                 plot(x_fit, yf_fit, '-'); plot(x_fit, yf_reg, '--');
-                plot(md.d_w(m), yf(md.d_w(m))*(abs(md.d_w(m))*-md.reg_factor/md.W_step + 1), 'ro');
+                plot(md.d_w(m), yf(md.d_w(m)*s)*(abs(md.d_w(m))*-md.reg_factor/md.W_step + 1), 'ro');
             end
             title(sprintf('mode %d; wstep=%.2f; di=%.2f', m, md.d_w(m), md.d_i(m)));
             sum_mode(end+1) = m; sum_it(end+1) = it; sum_dw(end+1) = md.d_w(m); sum_di(end+1) = md.d_i(m); %#ok<SAGROW>

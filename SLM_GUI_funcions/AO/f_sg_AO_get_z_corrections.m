@@ -6,6 +6,9 @@ if ~exist('Z', 'var')
 end
 num_points = numel(Z);
 z_tol = app.AOcorrZtoleranceEditField.Value;
+if isfield(reg1, 'AO_wf') && isstruct(reg1.AO_wf) && isfield(reg1.AO_wf, 'incompatible_msg')
+    error(reg1.AO_wf.incompatible_msg);         % old-format AO file (f_sg_AO_compute_wf): not applied silently
+end
 
 AO_corr = [1 0];
 AO_phase = zeros(sum(reg1.m_idx), sum(reg1.n_idx), num_points);
@@ -59,11 +62,9 @@ for n_point = 1:num_points
                     AO_corr(AO_corr(:,2) == 0,:) = [];
                     temp_phase = temp_phase + AO_wf1;
                 elseif isfield(reg1.AO_wf, 'Z_corr')
-                    [dist1, idx] = min(abs(Z(n_point) - [reg1.AO_wf.Z_corr.Z]));
-                    if dist1 <= z_tol
-                        AO_wf2 = reg1.AO_wf.Z_corr(idx).wf_out;
-                    end
-                    temp_phase = temp_phase + AO_wf2;
+                    % old per-depth format: nothing builds it any more (f_sg_AO_compute_wf marks such files
+                    % incompatible); it crashed or reused another depth's AO, so stop instead
+                    error('AO correction in the old Z_corr format is not supported: pick another AO correction or None');
                 end
             else
                 temp_phase = temp_phase + reg1.AO_wf;

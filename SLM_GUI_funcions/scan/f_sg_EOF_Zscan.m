@@ -51,6 +51,9 @@ end
 pause(1);
 resetCounters(session);
 scan_data.frame_start_times = frame_start_times;
+% EOFs missed (counter jumped): that frame kept the previous hologram, then back in sync; up to the last frame reached
+scan_data.frames_missed = sum(frame_start_times(2:SLM_frame) == 0);
+fprintf('Frames missed (EOF counter jumped): %d\n', scan_data.frames_missed);
 scan_data.scans_per_frame = scans_per_frame;
 scan_data.num_planes_all = num_planes_all;
 

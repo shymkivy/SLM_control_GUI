@@ -477,6 +477,20 @@ gui_path = 'C:\Users\ys2605\Desktop\stuff\SLM_GUI\SLM_GUI\';
 addpath(genpath([gui_path '\SLM_calibration_scripts\calibration_functions']));
 addpath(genpath([gui_path '\SLM_GUI_funcions']));
 
+%% pixel size from the acquisitions (PrairieView micronsPerPixel), not FOV_size/zoom/pix typed above:
+% 497 was ~3% off for the 25X (511 um), the 320 of sets 19-23 was never used, the stim-galvo scan differs
+mpp_all = zeros(numel(data_path2), 2); zoom_all = zeros(numel(data_path2), 1);
+for n_f = 1:numel(data_path2)
+    [mpp_all(n_f,:), zoom_all(n_f)] = f_prairie_microns_per_pixel([data_path, data_path2{n_f}]);
+end
+if any(abs(mpp_all(:) - mpp_all(1)) > 1e-9)
+    error('Pixel size differs between the acquisitions of this data set (%s um): analyse them separately', mat2str(unique(mpp_all(:))', 5));
+end
+fprintf('pixel size %.4f um/px (PrairieView; FOV_size/zoom/pix above gave %.4f)\n', mpp_all(1), FOV_size/zoom/pix);
+pix_size = mpp_all(1);
+zoom = zoom_all(1);
+FOV_size = pix_size*pix*zoom;          % zoom-1 field equivalent of the real pixel size (saved with the results)
+
 %%
 num_fil = numel(data_path2);
 

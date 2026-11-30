@@ -6,8 +6,15 @@ islateral = app.UITable.Data(:,4).Variables;
 
 num_im = size(data1,1);
 
+% keep the other rows' clicks (axial), as f_sg_lc_click_points_all_axial keeps the lateral ones
 zero_ord_coords = zeros(num_im,2);
 first_ord_coords = zeros(num_im,2);
+if isfield(app.data, 'zero_ord_coords') && isequal(size(app.data.zero_ord_coords), [num_im, 2])
+    zero_ord_coords = app.data.zero_ord_coords;
+end
+if isfield(app.data, 'first_ord_coords') && isequal(size(app.data.first_ord_coords), [num_im, 2])
+    first_ord_coords = app.data.first_ord_coords;
+end
 figure;
 for n_file = 1:num_im
     if islateral(n_file)

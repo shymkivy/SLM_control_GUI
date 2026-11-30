@@ -349,8 +349,11 @@ AO_params.w_range = 1.5;
 AO_params.num_w_steps = 13;
 AO_params.w_spline_sm_param = 0.5;
 AO_params.w_reg_factor = 0.003;
+AO_params.reg_subtract_bg = 0;          % 1: weighting on the signal above the bead-window background (weight regulariser + bead centre prior); 0 = as before
+AO_params.centre_prior_sigma = Inf;     % px: bead centre = brightest point weighted by exp(-d^2/2s^2) from the window centre (a neighbour must be brighter to win); Inf = brightest pixel, as before
 AO_params.ignore_spherical = 1;
 AO_params.scans_per_mode = 4;
+AO_params.verify_min_change = -Inf;     % Sequential: keep a fix only if verify after/before - 1 >= this (e.g. -0.02 tolerates a 2% drop, 0 rejects any drop); -Inf = keep all
 AO_params.default_AO_scan_path = '\\PRAIRIE2000\p2f\Yuriy\SLM\PSF\AO_optimization-001';
 AO_params.Optimization_method = 'Sequential';
 AO_params.refocus_every_n_frames = 200;

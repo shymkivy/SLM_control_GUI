@@ -14,7 +14,7 @@ load_path_fo = [path1 fname '\first_ord'];
 load_path_zo = [path1 fname '\zero_ord'];
 
 %%
-params.two_photon_correction = 1; % since 2pFl ~ I^2, will take sqrt
+params.two_photon = 1; % since 2pFl ~ I^2, will take sqrt (f_lut_fit_gamma reads two_photon; was two_photon_correction, ignored)
 params.smooth_win = 10;
 params.order_use = 1;
 

@@ -1,34 +1,36 @@
 function f_sg_reg_save(app)
+% Save region: the editor's geometry (store region_list, shared by every SLM using it) and its params
+% for this SLM + objective (store region_obj_params, added if new), marked GUI-edited for Save ops.
+% Also the LUT-correction / AO dropdown callbacks.
 
 [reg_list, reg_params] = f_sg_reg_read(app);
 
 current_reg_name = app.SelectRegionDropDown.Value;
-current_reg_idx = strcmpi(current_reg_name, {app.region_list.reg_name});
-
-if sum(current_reg_idx)
-    app.region_list(current_reg_idx) = reg_list;
-    app.SelectRegionDropDown.Items = {app.region_list.reg_name};
-    app.SelectRegionDropDown.Value = reg_list.reg_name;
-    app.CurrentregionDropDown.Items = {app.region_list.reg_name};
-else
-    disp('save region did not work');
+if ~strcmpi(reg_list.reg_name, current_reg_name)
+    fprintf('Save region: the name field (''%s'') differs from the selected region (''%s''); to make a new region use Add region. Nothing saved\n', ...
+        reg_list.reg_name, current_reg_name);
+    return
 end
 
+% geometry: store + view
+t = f_sg_default_templates();
+app.SLM_ops.region_list = f_sg_merge_entries(app.SLM_ops.region_list, reg_list, t.keys.region, t.region);
+f_sg_mark_edited(app, 'region', reg_list.reg_name);
+sel = app.SelectRegionDropDown.Value;
+f_sg_load_region_list(app);
+app.SelectRegionDropDown.Value = sel;
+
+% params of this SLM + objective + region (derived data reloaded below)
 reg_params_idx = f_sg_get_reg_params_idx(app, current_reg_name);
-
-if sum(reg_params_idx)
-    fields1 = fields(app.region_obj_params(reg_params_idx));
-    for n_fl = 1:numel(fields1)
-        app.region_obj_params(reg_params_idx).(fields1{n_fl}) = reg_params.(fields1{n_fl});
-    end
-else
+if ~sum(reg_params_idx)
     disp('Adding new reg params');
-    app.region_obj_params = [app.region_obj_params, reg_params];
-    f_sg_reg_update(app);
 end
+app.region_obj_params = f_sg_merge_entries(app.region_obj_params, reg_params, t.keys.region_params, t.region_params);
+f_sg_mark_edited(app, 'region_params', {reg_params.SLM_name, reg_params.obj_name, reg_params.reg_name});
 
 % to load new lut xyz and ao
 reg_params_idx = f_sg_get_reg_params_idx(app, current_reg_name);
 f_sg_reg_load_corrections(app, reg_params_idx);
+f_sg_reg_update(app);
 
 end

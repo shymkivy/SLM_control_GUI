@@ -8,15 +8,19 @@ SLMn = app.SLM_ops.sdkObj.width;
 app.SLMheightEditField.Value = SLMm;
 app.SLMwidthEditField.Value = SLMn;
 
-% Fresnel lens
-app.FresCenterXEditField.Value = SLMn/2;
-app.FresCenterYEditField.Value = SLMm/2;
-app.FresRadiusEditField.Value = SLMm/2;
-
-% zernike
-app.CenterXEditField.Value = floor(SLMn/2);
-app.CenterYEditField.Value = floor(SLMm/2);
-app.RadiusEditField.Value = min([SLMm, SLMm])/2;
+% Gen tab Fresnel lens / Zernike: centre = offset (px) from the centre of the region it is generated on,
+% radius 0 = auto from the region (f_sg_gh_gen_image), so the defaults fit every region and SLM
+app.FresCenterXEditField.Value = 0;
+app.FresCenterYEditField.Value = 0;
+app.FresRadiusEditField.Value = 0;
+app.CenterXEditField.Value = 0;
+app.CenterYEditField.Value = 0;
+app.RadiusEditField.Value = 0;
+tip_c = 'Offset (px) of the pattern centre from the centre of the current region; 0 = region centre';
+app.FresCenterXEditField.Tooltip = tip_c; app.FresCenterYEditField.Tooltip = tip_c;
+app.CenterXEditField.Tooltip = tip_c; app.CenterYEditField.Tooltip = tip_c;
+app.FresRadiusEditField.Tooltip = 'Lens radius (px); 0 = half the region height';
+app.RadiusEditField.Tooltip = 'Zernike pupil radius (px); 0 = half the smaller side of the region';
 
 % blank image
 app.SLM_blank_phase = zeros(SLMm, SLMn);

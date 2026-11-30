@@ -1,6 +1,6 @@
 function f_sg_apply_xyz_calibration(app)
 
-for n_reg = 1:numel(app.region_obj_params)
+for n_reg = find(f_sg_cur_params_mask(app))      % SLM in use only (store holds every SLM)
     app.region_obj_params(n_reg).xyz_affine_tf_mat = f_sg_compute_xyz_affine_tf_mat_reg(app, app.region_obj_params(n_reg));
 end
 if app.ApplyXYZcalibrationButton.Value

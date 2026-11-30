@@ -17,8 +17,8 @@ mean_fr = mean(im_stack,3);
 y0 = round((yx_pts(1)-ds):(yx_pts(1)+ds));
 x0 = round((yx_pts(2)-ds):(yx_pts(2)+ds));
 
-y0marg = mean(mean_fr(y0,x0),1);
-x0marg = mean(mean_fr(y0,x0),2);
+y0marg = mean(mean_fr(y0,x0),2)';      % profile along y (rows), row vector as before (were swapped)
+x0marg = mean(mean_fr(y0,x0),1)';      % profile along x (columns), column vector as before
 
 base = double(mean(mean(mean_fr(y0, x0))));
 

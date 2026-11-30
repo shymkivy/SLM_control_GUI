@@ -29,7 +29,7 @@ params.two_photon = 0; % is intensity 2p? since 2pFl ~ I^2, will take sqrt
 
 % if automatic fitting is not working well, use manual to select window for the fit
 params.manual_peak_selection = 1; % manually select peaks for fit
-params.order_use = 1;   % zero order vs first order spots, where the photodiode was placed
+params.order = 1;       % zero order (0) vs first order (1) spot, where the photodiode was placed (f_lut_fit_gamma2 reads params.order)
 
 params.plot_stuff = 0;
 
@@ -105,8 +105,29 @@ lut_corr_data = [];
 
 if isfield(data_load.ops, 'lut_correction_fname')
     if ~isempty(data_load.ops.lut_correction_fname)
-        lut_corr_load = load([path1 '/'  data_load.ops.lut_correction_fname]);
+        % the prior s1 applied: from the run LUT's correction folder (as s1 and the GUI; the folder ties a
+        % correction to its global LUT), not the data folder; lut_dir (top) overrides the data's LUT folder
+        prior_dir = lut_dir;
+        if isempty(prior_dir)
+            if ~isfield(slm_params, 'lut_dir')
+                error('Data file has no SLM_params lut_dir; set lut_dir (top of this script) to the folder with %s', slm_params.lut_fname);
+            end
+            prior_dir = slm_params.lut_dir;
+        end
+        [~, lut_base] = fileparts(slm_params.lut_fname);
+        prior_fname = data_load.ops.lut_correction_fname;
+        [~, ~, ext] = fileparts(prior_fname);
+        if isempty(ext); prior_fname = [prior_fname '.mat']; end
+        prior_path = fullfile(prior_dir, [lut_base '_correction'], prior_fname);
+        if ~exist(prior_path, 'file')
+            error('Prior correction s1 used not found: %s (set lut_dir at the top of this script)', prior_path);
+        end
+        lut_corr_load = load(prior_path);
         lut_corr_load = lut_corr_load.lut_corr;
+        if numel(lut_corr_load.lut_corr) == 256          % full-region prior (one curve, 256x1): a 1x1 region grid,
+            lut_corr_load.lut_corr = reshape(lut_corr_load.lut_corr, 1, 1, 256);   % as s1 / the GUI apply it everywhere
+        end
+        f_lut_prior_lut_note(lut_corr_load, slm_params.lut_fname, prior_fname);
         lut_corr_data2.lut_corr = lut_corr_load.lut_corr;
         if isfield(lut_corr_load.ops, 'sdkObj')          % new-style file, as above
             SLMm = lut_corr_load.ops.SLM_params_use.height;
@@ -116,18 +137,28 @@ if isfield(data_load.ops, 'lut_correction_fname')
             SLMn = lut_corr_load.ops.width;
         end
         
-        if isfield(lut_corr_load.ops, 'slm_roi')
-            slm_roi = lut_corr_load.ops.slm_roi;
+        slm_roi = f_lut_corr_side(lut_corr_load, data_load.ops.lut_correction_fname);
+        % side this run measured, from the grid columns it ran (as f_lut_get_regions_run2 in s1)
+        cols_run = any(regions_idx_3d, 1);
+        half_n = floor(regions_n/2);
+        if all(cols_run)
+            run_side = 'full';
+        elseif ~any(cols_run(half_n+1:end))
+            run_side = 'left_half';
+        elseif ~any(cols_run(1:half_n))
+            run_side = 'right_half';
         else
-            if contains(data_load.ops.lut_correction_fname, 'right_half', 'IgnoreCase',true)
-                slm_roi = 'right_half';
-            elseif contains(data_load.ops.lut_correction_fname, 'left_half', 'IgnoreCase',true)
-                slm_roi = 'left_half';
-            elseif contains(data_load.ops.lut_correction_fname, 'full_slm', 'IgnoreCase',true)
-                slm_roi = 'full_SLM';
-            end
+            run_side = 'mixed';
         end
-        
+        % s1 showed the prior on the measured side; only a prior from that side can be combined with this data
+        if isempty(slm_roi)
+            error('Prior correction %s: its SLM side is unknown (no saved slm_roi, no left_half/right_half/full_slm in the name)', data_load.ops.lut_correction_fname);
+        end
+        if ~strcmpi(slm_roi, run_side)
+            error('Prior correction %s was measured on %s, this data measured %s: the correction cannot be combined', ...
+                data_load.ops.lut_correction_fname, slm_roi, run_side);
+        end
+
         n_idx = true(SLMn, 1);
         n_px = ceil((1:SLMn)'/SLMn*regions_n);
         if strcmpi(slm_roi, 'right_half')
@@ -271,7 +302,7 @@ if num_regions_SLM > 1
         temp_lut_ssn = temp_lut_ss - min(temp_lut_ss);
         temp_lut_ssn = temp_lut_ssn./max(temp_lut_ssn);
         
-        [px_fo0, phi_fo, mmm_idx] = f_lut_fit_gamma2(temp_lut_ssn);
+        [px_fo0, phi_fo, mmm_idx] = f_lut_fit_gamma2(temp_lut_ssn, struct('order', params.order));   % order only: automatic peaks per region
         
         base1 = min(px_fo0);
         px_fo = min((px_fo0-base1)*pad_correction+base1,255);
@@ -352,21 +383,9 @@ end
 %% spatial interp?
 if num_regions_SLM > 1
     interp_fac = 2;
-    
-    [X_pre, Y_pre] = meshgrid(linspace(0,1,regions_run_n), linspace(0,1,regions_run_m));
-    [X_post, Y_post] = meshgrid(linspace(0,1,regions_run_n*interp_fac-1), linspace(0,1,regions_run_m*interp_fac-1));
-    
-    temp_cell = cell(num_gray,1);
-    for n_px = 1:num_gray
-        temp_cell{n_px} = interp2(X_pre,Y_pre,subreg_px_3d_corr(:,:,n_px),X_post,Y_post,'spline');
-    end
-    subreg_px_3d_corr_ip = cat(3,temp_cell{:});
-    
-    temp_cell = cell(3,1);
-    for n_mmm = 1:3
-        temp_cell{n_mmm} = interp2(X_pre,Y_pre,subreg_mmm_idx_3d_corr(:,:,n_mmm),X_post,Y_post,'spline');
-    end
-    subreg_mmm_idx_3d_corr_ip = cat(3,temp_cell{:});
+    % per axis; an axis with 1 region is kept (was interp2: crashed on 1-row/1-col run grids)
+    subreg_px_3d_corr_ip = f_lut_interp_grid(subreg_px_3d_corr, interp_fac);
+    subreg_mmm_idx_3d_corr_ip = f_lut_interp_grid(subreg_mmm_idx_3d_corr, interp_fac);
 end
 %% plots 
 if num_regions_SLM > 1

@@ -1,4 +1,7 @@
-function deets = f_get_PFS_deets_fast(im_in, smooth_std, intensity_win)
+function deets = f_get_PFS_deets_fast(im_in, smooth_std, intensity_win, centre_sigma, subtract_bg)
+% centre_sigma (px, optional): bead centre = peak weighted by exp(-d^2/2s^2), d = distance from the
+% window centre, so a spot far out must be brighter to win (Inf/empty = brightest pixel, as before).
+% subtract_bg: weight only the signal above the window median (f_sg_weighted_peak; AO_params.reg_subtract_bg)
 
 interp_factor = 5;
 
@@ -19,7 +22,15 @@ im_sm2 = interp2(double(im_sm),Xq,Yq);
 % im_sm2 = interp2(double(im_sm),Xq,Yq);
 % im_sm2 = conv2(im_sm2,conv_kernel, 'same');
 
-cent_mn_ip = f_get_center(im_sm2);
+if nargin < 4 || isempty(centre_sigma) || isinf(centre_sigma)
+    cent_mn_ip = f_get_center(im_sm2);
+else
+    if nargin < 5 || isempty(subtract_bg); subtract_bg = 0; end
+    c0 = (im_size + 1)/2;                                   % window centre (bead tracked there)
+    prior = exp(-((Xq - c0).^2 + (Yq - c0).^2)/(2*centre_sigma^2));
+    idx = f_sg_weighted_peak(im_sm2, prior, subtract_bg, median(double(im_in(:))));
+    [cent_mn_ip(1), cent_mn_ip(2)] = ind2sub(size(im_sm2), idx);
+end
 
 cent_mn = round([Xip(cent_mn_ip(1)), Xip(cent_mn_ip(2))]);
 
@@ -31,7 +42,7 @@ X_fwhm = sum(X_trace_sm>(X_peak/2))/interp_factor;
 Y_peak = max(Y_trace_sm);
 Y_fwhm = sum(Y_trace_sm>(Y_peak/2))/interp_factor;
 
-if ~exist('intensity_win', 'var')
+if nargin < 3 || isempty(intensity_win)
     intensity_winX = ceil((X_fwhm)/4);
     intensity_winY = ceil((Y_fwhm)/4);
 else

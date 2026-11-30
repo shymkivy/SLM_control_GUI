@@ -73,7 +73,10 @@ end
 
 %% first find 2 pi window
 if ~exist('min_max_min_ind', 'var')
-    min_max_min_ind = f_lut_peak_selection(lut_trace, params.manual_peak_selection, order, params.plot_stuff);
+    % the normalised trace (flipped for zero order); f_lut_peak_selection takes (trace, params). Was an
+    % undefined lut_trace and 4 arguments, so s3 always errored here
+    min_max_min_ind = f_lut_peak_selection(data_fo_rsn2', struct('manual_peak_selection', params.manual_peak_selection, ...
+        'order', order, 'plot_stuff', params.plot_stuff));
 end
 
 min_max_min_ind2 = min_max_min_ind;

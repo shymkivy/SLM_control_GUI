@@ -10,7 +10,11 @@ reg_params_idx = f_sg_get_reg_params_idx(app, app.SelectRegionDropDown.Value);
 if sum(reg_params_idx)
     reg_params = app.region_obj_params(reg_params_idx);
 else
-    reg_params = app.SLM_ops.default_region_params;
+    % no params yet for this SLM / objective / region: complete new defaults to edit + Save region
+    reg_params = f_sg_new_reg_params(app.SLM_ops, app.SLMtypeDropDown.Value, app.ObjectiveDropDown.Value, ...
+        app.SelectRegionDropDown.Value);
+    fprintf('No saved parameters for region ''%s'' (objective %s, SLM %s): the editor shows defaults; set them and press Save region\n', ...
+        app.SelectRegionDropDown.Value, app.ObjectiveDropDown.Value, app.SLMtypeDropDown.Value);
 end
 
 if ~isempty(reg1)

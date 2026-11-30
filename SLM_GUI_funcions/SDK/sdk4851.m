@@ -88,16 +88,8 @@ classdef sdk4851 < handle
             obj.constructed_okay = double(p_ok.Value);
 
             % Convention follows that of C function return values: 0 is success, nonzero integer is an error
-            obj.SDK_created = 0;
-            if ~obj.constructed_okay   % 0 for v3;  1 for v4.856
-                err1 = calllib('Blink_C_wrapper', 'Get_last_error_message');
-                if contains(err1, 'simulation')
-                    disp(err1)
-                    obj.SDK_created = 1;
-                end
-            else
-                obj.SDK_created = 1;
-            end
+            % 4.851 has no simulation mode; Get_last_error_message AVs after a failed Create_SDK (no SLM), so not called
+            obj.SDK_created = double(obj.constructed_okay == 1);
             
             if obj.SDK_created
                 obj.board_number = 1;
@@ -122,10 +114,12 @@ classdef sdk4851 < handle
                 end
             
             else
-                disp('Blink SDK was not successfully constructed');
-                calllib('Blink_C_wrapper', 'Delete_SDK');
+                fprintf('Blink SDK 4851 was not constructed (found %u SLM controllers; is the SLM connected?)\n', obj.num_boards_found);
+                if obj.num_boards_found > 0         % Delete_SDK may hit the same null SDK when nothing was made
+                    calllib('Blink_C_wrapper', 'Delete_SDK');
+                    disp('Deleted SDK')
+                end
                 unloadlibrary('Blink_C_wrapper');
-                disp('Deleted SDK')
             end
 
         end
@@ -160,7 +154,10 @@ classdef sdk4851 < handle
                     fprintf('Uploading lut %s\n', ops.lut_path);
                     ops.val_complete = calllib('Blink_C_wrapper', 'Load_LUT_file',ops.board_number, ops.lut_path);
                 else
-                    disp('Overdrive SLM uses regional lut loaded on startup');
+                    % OverDrive Plus: re-load the regional init LUT (manual 7.4.1; the hardware LUT stays linear)
+                    fprintf('Uploading overdrive regional lut %s\n', ops.init_lut_fpath);
+                    ops.val_complete = calllib('Blink_C_wrapper', 'Load_overdrive_LUT_file', ops.init_lut_fpath);
+                    fprintf('Load_overdrive_LUT_file returned %d (not yet rig-tested: if the SLM response did not change, deactivate + activate)\n', ops.val_complete);
                 end
             end
         end

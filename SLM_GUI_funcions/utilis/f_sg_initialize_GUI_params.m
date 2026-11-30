@@ -13,7 +13,7 @@ for n_par = 1:numel(params_to_init)
 end
 
 if ~isfield(app.region_obj_params, 'xyz_affine_tf_mat')
-    for n_reg = 1:numel(app.region_obj_params)
+    for n_reg = find(f_sg_cur_params_mask(app))      % SLM in use only (store holds every SLM)
         app.region_obj_params(n_reg).xyz_affine_tf_mat = diag(ones(3,1));
     end
 end
@@ -23,13 +23,14 @@ files_to_check = {'xyz_affine_tf_fname', 'xyz_corrections_list';...
                   'AO_correction_fname', 'AO_corrections_list';...
                   'point_weight_correction_fname', 'pw_corrections_list'};
 
-for n_reg = 1:numel(app.region_obj_params)
+for n_reg = find(f_sg_cur_params_mask(app))      % SLM in use only (store holds every SLM)
     temp_fname = app.region_obj_params(n_reg).lut_correction_fname;
     temp_list = app.lut_corrections_list(:,1);
     if ~isempty(temp_fname)
-        if ~sum(strcmpi(temp_fname, temp_list))
-            disp(['File ' temp_fname ' not found']);
-            app.region_obj_params(n_reg).lut_correction_fname = [];
+        if ~sum(strcmpi(temp_fname, temp_list))      % kept: belongs to another LUT, back when it is selected
+            fprintf('Region ''%s'' (%s, %s): LUT correction ''%s'' is not in the %s corrections: none for this LUT\n', ...
+                app.region_obj_params(n_reg).reg_name, app.region_obj_params(n_reg).SLM_name, ...
+                app.region_obj_params(n_reg).obj_name, temp_fname, app.SLM_ops.SLM_params_use.lut_fname);
         end
     end
     
@@ -45,7 +46,7 @@ for n_reg = 1:numel(app.region_obj_params)
     end
 end
 
-for n_reg = 1:numel(app.region_obj_params)
+for n_reg = find(f_sg_cur_params_mask(app))      % SLM in use only (store holds every SLM)
     app.region_obj_params(n_reg).lut_correction_data = f_sg_get_corr_data(app, app.region_obj_params(n_reg).lut_correction_fname);
     app.region_obj_params(n_reg).xyz_affine_tf_mat = f_sg_compute_xyz_affine_tf_mat_reg(app, app.region_obj_params(n_reg));
     app.region_obj_params(n_reg).AO_wf = f_sg_AO_compute_wf(app, app.region_obj_params(n_reg));
@@ -79,6 +80,9 @@ app.ScantypeDropDown.Tooltip = {'Per frame trigger (no counter): 1 trigger per p
     'Batch T-series: 1 trigger per T-series (tseries_frames in default ops, averaging off), SLM switches on EOF', ...
     'Free-running T-series: one T-series for the whole run, SLM switches on EOF (needs the raw-data reader, not yet)', ...
     'All but Per frame trigger (no counter) need the DAQ counter + EOF cable; settings: AO_params in f_SLM_default_ops.m'};
+um_tip = ' (um, as the XYZ table: converted with the region''s XYZ calibration scale; no calibration = SLM units)';
+app.DiskradiusumEditField.Tooltip = ['Disk radius around each point when Make disks is on' um_tip];
+app.pointsizeumEditField.Tooltip = ['Radius around each point summed for the intensity estimate / weight optimization' um_tip];
 
 app.MinZnEditField.Value = AO_params.min_Zn;
 app.MaxZnEditField.Value = AO_params.max_Zn;
@@ -95,6 +99,10 @@ app.RefocusnumstepsEditField.Value = AO_params.refocus_num_steps;
 app.RefocussplinesmparamEditField.Value = AO_params.refocus_spline_sm_param;
 app.ScanallcorreverynframesEditField.Value = AO_params.scan_all_corr_every_n_frames;
 app.DecresegradntimesEditField.Value = AO_params.decrease_grad_n_times;
+app.AcceptanceminthreshEditField.Value = -Inf;      % off (keep all) if the ops file predates it
+if isfield(AO_params, 'verify_min_change')
+    app.AcceptanceminthreshEditField.Value = AO_params.verify_min_change;
+end
 app.NumiterationsSpinner.Value = AO_params.num_iterations;
 app.BeadwindowsizeEditField.Value = AO_params.bead_win_size;
 app.PostscandelayEditField.Value = AO_params.post_scan_delay;

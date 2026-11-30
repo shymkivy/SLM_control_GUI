@@ -48,7 +48,7 @@ for n_pat = 1:num_pat
         SLM_phase(~reg1.holo_mask) = 0;
     end
     
-    data_w = f_sg_simulate_intensity(reg1, SLM_phase, coord_corr, app.pointsizeumEditField.Value, app.UsegaussianbeamampCheckBox.Value, app.I_estI22PCheckBox.Value, app.PlotestimationCheckBox.Value);
+    data_w = f_sg_simulate_intensity(reg1, SLM_phase, coord_corr, f_sg_um_to_slm_units(reg1, app.pointsizeumEditField.Value), app.UsegaussianbeamampCheckBox.Value, app.I_estI22PCheckBox.Value, app.PlotestimationCheckBox.Value);
     
     intens_sim = data_w.pt_mags;%/data_w_zero.pt_mags;
     intens_corr = f_sg_apply_xy_power_corr(reg1.pw_corr_data, coord.xyzp(:,1:2));

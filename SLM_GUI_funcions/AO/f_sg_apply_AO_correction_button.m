@@ -1,7 +1,7 @@
 function f_sg_apply_AO_correction_button(app)
 
 %% compute all corrections (also maybe not needed, only during updates?)
-for n_reg = 1:numel(app.region_obj_params) 
+for n_reg = find(f_sg_cur_params_mask(app))      % SLM in use only (store holds every SLM)
     app.region_obj_params(n_reg).AO_wf = f_sg_AO_compute_wf(app, app.region_obj_params(n_reg));
 end
 

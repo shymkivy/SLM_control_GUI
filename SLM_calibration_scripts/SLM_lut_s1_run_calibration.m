@@ -90,7 +90,7 @@ save_pref = '1064_check_Fianium_maitai_corr2';
 ops.NumRegions = ops.num_regions_m  * ops.num_regions_n;
 
 %% add paths and create save name
-ops.time_stamp = sprintf('%s_%sh_%sm',datetime('now','Format','y_M_d'),datetime('now','Format','HH'),datetime('now','Format','MM'));
+ops.time_stamp = sprintf('%s_%sh_%sm',datetime('now','Format','y_M_d'),datetime('now','Format','HH'),datetime('now','Format','mm'));    % datetime: mm = minutes, MM = month
 ops.save_file_name = sprintf('lut_%s_%dr_%s.mat', save_pref,ops.NumRegions, ops.time_stamp);
 if ~exist(ops.save_lut_dir, 'dir')
     mkdir(ops.save_lut_dir);
@@ -99,6 +99,20 @@ end
 %%
 regions_run = f_lut_get_regions_run2(slm_roi, ops.num_regions_m, ops.num_regions_n);
 regions_run = sort(regions_run(:));
+
+%% the prior LUT correction must be from the side this run measures (s23 combines them per side); checked before the SLM starts
+if ~isempty(ops.lut_correction_fname)
+    prior_load = load([ops.lut_dir '\' SLM_params.lut_fname(1:end-4) '_correction\' ops.lut_correction_fname], 'lut_corr');
+    prior_side = f_lut_corr_side(prior_load.lut_corr, ops.lut_correction_fname);
+    f_lut_prior_lut_note(prior_load.lut_corr, SLM_params.lut_fname, ops.lut_correction_fname);
+    if isempty(prior_side)
+        error('Prior correction %s: its SLM side is unknown (no saved slm_roi, no left_half/right_half/full_slm in the name)', ops.lut_correction_fname);
+    end
+    if ~strcmpi(prior_side, slm_roi)
+        error('Prior correction %s was measured on %s, this run measures %s (slm_roi): use a prior from the same side, or none', ...
+            ops.lut_correction_fname, prior_side, slm_roi);
+    end
+end
 
 %% Initialize SLM
 ops = f_SLM_initialize(ops);

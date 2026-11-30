@@ -1,6 +1,13 @@
-function [SLM_phase, holo_phase, SLM_phase_corr, holo_phase_corr, AO_phase] = f_sg_xyz_gen_SLM_phase(app, coord, reg1, apply_AO, method, phase_synthesis_disk_method)
+function [SLM_phase, holo_phase, SLM_phase_corr, holo_phase_corr, AO_phase, ao_ignored, n_beyond] = f_sg_xyz_gen_SLM_phase(app, coord, reg1, apply_AO, method, phase_synthesis_disk_method)
+% ao_ignored = 1: Apply AO was on but this method can't apply it (global_GS_Meadowlark, several planes); scan setup reports it
+% n_beyond: points past the SLM's max deflection (2-pixel grating, |x| or |y| > phase_diameter/4 after the XYZ affine):
+% superposition wraps them to the opposite side, LW/NOVO put them at the field edge (scan setup reports it)
 
-coord_corr = f_sg_coord_correct(reg1, coord);
+% table -> SLM units (f_sg_xyz_coord_to_slm: z compensation at the table z, then the XYZ affine, as AO runs).
+% coord_corr: no compensation (Meadowlark GS on several planes, where AO and so compensation is ignored)
+coord_corr = f_sg_xyz_coord_to_slm(reg1, coord, false);
+coord_corr_zcomp = f_sg_xyz_coord_to_slm(reg1, coord, apply_AO && app.CompensatezCheckBox.Value);
+n_beyond = sum(any(abs(coord_corr_zcomp.xyzp(:,1:2)) > reg1.phase_diameter/4, 2));
 
 if ~exist('phase_synthesis_disk_method', 'var')
     phase_synthesis_disk_method = 'global_GS_LW';%  FFT, superposition_LW, global_GS_LW, NOVO_CGH_VarI_LW, NOVO_CGH_VarIEuclid_LW, NOVO_CGH_2PEuclid_LW
@@ -9,13 +16,7 @@ end
 holo_phase = [];
 holo_phase_corr = [];
 AO_phase = [];
-
-coord_corr_zcomp = coord_corr;
-if apply_AO
-    if app.CompensatezCheckBox.Value
-        coord_corr_zcomp = f_sg_AO_coord_compensate_z(coord_corr, reg1);
-    end
-end
+ao_ignored = 0;
 
 defocus_phase = f_sg_DefocusPhase2(reg1);
 
@@ -57,7 +58,7 @@ if strcmpi(method, 'Superposition')
         coord_zero.xyzp = [0, 0, 0];
         coord_zero.I_targ1P = 1;
 
-        mask_disk = f_sg_xyz_make_pt_image(reg1, coord_zero, app.MakedisksCheckBox.Value, app.DiskradiusumEditField.Value);
+        mask_disk = f_sg_xyz_make_pt_image(reg1, coord_zero, app.MakedisksCheckBox.Value, f_sg_um_to_slm_units(reg1, app.DiskradiusumEditField.Value));
 
         defocus_cpx = exp(-1i*zeros(reg1.SLMm, reg1.SLMn));
 
@@ -105,13 +106,22 @@ if strcmpi(method, 'Superposition')
     end
 
 elseif strcmpi(method, 'global_GS_Meadowlark')
-    % no AO possible
-    SLM_phase = f_sg_xyz_gen_holo_MGS(app, coord_corr, reg1);
-    SLM_phase_corr = SLM_phase;
+    % GS optimises all planes together, so z-dependent AO can't go in. One plane: AO is one pupil phase for that
+    % depth, added after GS (as superposition does per point). Several planes: AO ignored (ao_ignored; scan setup says so)
+    n_planes = numel(unique(coord_corr_zcomp.xyzp(:,3)));
+    if apply_AO && n_planes == 1
+        SLM_phase = f_sg_xyz_gen_holo_MGS(app, coord_corr_zcomp, reg1);
+        AO_phase = f_sg_AO_get_z_corrections(app, reg1, coord.xyzp(:,3));
+        SLM_phase_corr = angle(exp(1i*(SLM_phase + AO_phase(:,:,1))));
+    else
+        ao_ignored = double(apply_AO);
+        SLM_phase = f_sg_xyz_gen_holo_MGS(app, coord_corr, reg1);
+        SLM_phase_corr = SLM_phase;
+    end
 else
     
     % make input image from points
-    mask_all = f_sg_xyz_make_pt_image(reg1, coord_corr, app.MakedisksCheckBox.Value, app.DiskradiusumEditField.Value);
+    mask_all = f_sg_xyz_make_pt_image(reg1, coord_corr_zcomp, app.MakedisksCheckBox.Value, f_sg_um_to_slm_units(reg1, app.DiskradiusumEditField.Value));
     
     % make defocus 
     

@@ -57,6 +57,17 @@ for fn = {'frames_per_pattern', 'drop_first_frames', 'tseries_frames'}
 end
 fprintf('AO scan type: %s\n', ao_params.acq.scan_type);
 
+% Sequential: min verify change to keep a fix (fraction, e.g. -0.02 tolerates a 2% drop); -Inf = keep all
+ao_params.verify_min_change = app.AcceptanceminthreshEditField.Value;
+% regulariser on the signal above the bead-window background (1) or on the raw intensity (0, as before)
+% bead centre = peak weighted toward the window centre (px; Inf = brightest pixel, as before)
+% a missing field (older ops file) = off, as before these options
+ao_params.reg_subtract_bg = 0;
+ao_params.centre_prior_sigma = Inf;
+for fn = {'reg_subtract_bg', 'centre_prior_sigma'}
+    if isfield(ops_ao, fn{1}); ao_params.(fn{1}) = ops_ao.(fn{1}); end
+end
+
 % 'Per frame trigger (no counter)' = post scan delay only (counter ignored); the other types wait for the
 % EOFs on the DAQ counter. The DAQ channels were checked in f_sg_AO_start_optimization (f_sg_daq_require).
 ao_params.use_counter = ~strcmp(ao_params.acq.scan_type, 'Per frame trigger (no counter)');
@@ -74,30 +85,27 @@ ao_temp.name_tag_full = sprintf('%s\\%s_z%d',...
 
 %% first upload (maybe not needed. already there)
 
-z_comp1 = 0;
 if app.ApplyAOcorrectionButton.Value
     [ao_temp.init_AO_phase, ao_temp.init_AO_correction] = f_sg_AO_get_z_corrections(app, reg1, ao_params.init_coord.xyzp(:,3));
-    
+    % z compensation once, at the table z, before the affine (the shared function, same order as uploads,
+    % f_sg_xyz_coord_to_slm); later iterations follow the refocused z (affine only)
     if app.CompensatezCheckBox.Value
-        if isfield(reg1.AO_wf, 'fit_defocus_comp')
-            if ~isnumeric(reg1.AO_wf.fit_defocus_comp)     % cfit or function handle; 0 = none
-                z_comp1 = reg1.AO_wf.fit_defocus_comp(ao_temp.current_coord.xyzp(3));
-            end
-        end
+        ao_temp.current_coord = f_sg_AO_coord_compensate_z(ao_temp.current_coord, reg1);
     end
 else
     ao_temp.init_AO_correction = [1, 0];
     ao_temp.init_AO_phase = zeros(reg1.SLMm, reg1.SLMn);
 end
 
-ao_temp.current_coord.xyzp(3) = ao_temp.current_coord.xyzp(3) + z_comp1;
 num_iter = app.NumiterationsSpinner.Value;
 max_load = 1;
 if load_temp
     if ao_temp_in.n_it < num_iter
         ao_temp.current_coord = ao_temp_in.current_coord;
         load_corr = cat(1, ao_temp_in.AO_corrections_all{:});
-        max_load = max(load_corr(:,1));
+        if ~isempty(load_corr)                  % every completed iteration rejected: no corrections to carry over
+            max_load = max(load_corr(:,1));
+        end
     end
 end
 
@@ -207,6 +215,7 @@ ao_temp.d_w_all = zeros(num_iter, 1);
 ao_temp.intensity_x_all = cell(num_iter,1);
 ao_temp.intensity_all = cell(num_iter,1);
 ao_temp.iter_filled = false(num_iter,1);
+ao_temp.verify_change = nan(num_iter,1);      % verify after/before - 1 per iteration
 
 ao_temp.AO_corrections_all = cell(num_iter, 1);
 ao_temp.good_correction = false(num_iter, 1);
@@ -232,6 +241,20 @@ if load_temp
         % the snapshot (GUI_buffer.ao_temp) is saved after each completed iteration: k done, go on with k+1
         k = ao_temp_in.n_it;
         n_it = k + 1;
+        % the saved per-mode steps only fit the same mode list (Max Zn / the AO file's modes)
+        if size(ao_temp_in.w_step_all, 2) ~= num_modes_all
+            error(['Continue: the Zernike mode list changed since this run (%d modes, now %d; Max Zn now %d, or the ' ...
+                'starting AO correction changed): set it back or start a new run'], size(ao_temp_in.w_step_all, 2), num_modes_all, max_Zn);
+        end
+        % the saved corrections were found on top of this run's starting AO; a different start (AO file, Fit AO,
+        % Apply AO, point z) would stack them on the wrong base
+        if isfield(ao_temp_in, 'init_AO_correction')
+            c_old = ao_temp_in.init_AO_correction; c_new = ao_temp.init_AO_correction;
+            if ~isequal(size(c_old), size(c_new)) || any(abs(c_old(:) - c_new(:)) > 1e-9)
+                error(['Continue: the starting AO correction changed since this run (AO correction file, Fit AO, ' ...
+                    'Apply AO or the point''s z): set it back or start a new run']);
+            end
+        end
         ao_temp.iter_filled(1:k) =           ao_temp_in.iter_filled(1:k);
         ao_temp.AO_corrections_all(1:k) =    ao_temp_in.AO_corrections_all(1:k);
         ao_temp.good_correction(1:k) =       ao_temp_in.good_correction(1:k);
@@ -240,6 +263,7 @@ if load_temp
         ao_temp.step_size_all(1:k) =         ao_temp_in.step_size_all(1:k);
         ao_temp.w_step_all(1:k,:) =          ao_temp_in.w_step_all(1:k,:);
         ao_temp.d_w_all(1:k) =               ao_temp_in.d_w_all(1:k);
+        if isfield(ao_temp_in, 'verify_change'); ao_temp.verify_change(1:k) = ao_temp_in.verify_change(1:k); end
         ao_temp.deeps_post(1:k) =            ao_temp_in.deeps_post(1:k);
         ao_temp.bead_im_all(1:k) =           ao_temp_in.bead_im_all(1:k);
         ao_temp.PSF_all(1:k) =               ao_temp_in.PSF_all(1:k);
@@ -338,6 +362,10 @@ while and(and(n_it <= num_iter, currentZn <= max_Zn), continue_scan)
             zernike_imn3 = zernike_imn;
             
             weights1 = linspace(-W_range, W_range, W_num_steps);
+            if ~any(weights1 == 0)      % even Num w steps: add 0, the no-correction baseline the mode ranking needs
+                weights1 = sort([weights1, 0]);
+                fprintf('Grid search: Num w steps %d is even, weight 0 added (baseline) -> %d weights\n', W_num_steps, numel(weights1));
+            end
 
         elseif strcmpi(app.OptimizationmethodDropDown.Value, 'Full gradient')
             zernike_imn3 = zernike_imn;     % all modes of Min..Max Zn (zernike_imn2 only exists in Sequential)
@@ -413,7 +441,10 @@ while and(and(n_it <= num_iter, currentZn <= max_Zn), continue_scan)
     
     num_corr_scan2 = num_scans_done;
     scan_seq = x_intens_scan' + scan_pad;
-    if or((num_scans_done - num_corr_scan) > ao_params.interate_intens_every, n_it == app.NumiterationsSpinner.Value)
+    % last iteration because the top layer is done: Sequential knows it here (step_fac set above);
+    % gradient methods only after a rejection below. Then also scan all corrections (final curve)
+    last_layer_done = step_fac > step_max && currentZn + 1 > max_Zn;
+    if or((num_scans_done - num_corr_scan) > ao_params.interate_intens_every, n_it == app.NumiterationsSpinner.Value || last_layer_done)
         num_corr_scan = num_scans_done;
     else
         scan_seq = scan_seq(end-1:end);
@@ -445,17 +476,18 @@ while and(and(n_it <= num_iter, currentZn <= max_Zn), continue_scan)
     for n_fr = 1:num_scan_corrections
         fr_idx1 = find(scan_seq2 == (x_intens_scan2(n_fr)+scan_pad));
         for n_fr2 = 1:numel(fr_idx1)
-            temp_deets = f_get_PFS_deets_fast(frames(:,:,fr_idx1(n_fr2)), [ao_params.sigma_pixels, ao_params.sigma_pixels]);
+            temp_deets = f_get_PFS_deets_fast(frames(:,:,fr_idx1(n_fr2)), [ao_params.sigma_pixels, ao_params.sigma_pixels], [], ao_params.centre_prior_sigma, ao_params.reg_subtract_bg);
             if n_fr2 == 1
                 deets_corr = temp_deets;
             else
                 deets_corr(n_fr2) = temp_deets;
             end
         end
+        % mean over the repeats (deets_corr.field alone gives the first repeat only)
         if ao_params.intensity_use_peak
-            intensit(n_fr) = deets_corr.intensity_peak;
+            intensit(n_fr) = mean([deets_corr.intensity_peak]);
         else
-            intensit(n_fr) = deets_corr.intensity_mean_sm;
+            intensit(n_fr) = mean([deets_corr.intensity_mean_sm]);
         end
     end
     
@@ -464,8 +496,21 @@ while and(and(n_it <= num_iter, currentZn <= max_Zn), continue_scan)
         ao_temp.good_correction(n_it) = 0;
         step_fac = step_fac*2;
         ao_temp.AO_corrections_all(n_it) = {[]};
+        ao_temp.w_step_all(n_it,:) = 0;         % rejected: no step (also when it is the last iteration)
+        ao_temp.step_size_all(n_it) = 0;
     end
-    
+
+    % Sequential: keep a fix only if the verify change (after/before - 1) >= AO_params.verify_min_change
+    % (-Inf = keep all, as before). No step change; the layer check keeps the fix's measured size
+    ao_temp.verify_change(n_it) = intensit(end)/intensit(end-1) - 1;
+    if strcmpi(app.OptimizationmethodDropDown.Value, 'Sequential') && ao_temp.verify_change(n_it) < ao_params.verify_min_change
+        ao_temp.good_correction(n_it) = 0;
+        ao_temp.AO_corrections_all(n_it) = {[]};
+        ao_temp.w_step_all(n_it,:) = 0;
+        ao_temp.step_size_all(n_it) = 0;
+        fprintf('Fix rejected: verify change %+.1f%% < min %+.1f%%\n', 100*ao_temp.verify_change(n_it), 100*ao_params.verify_min_change);
+    end
+
     if step_fac > step_max
         currentZn = currentZn + 1;
         step_fac = 1;
@@ -496,7 +541,8 @@ while and(and(n_it <= num_iter, currentZn <= max_Zn), continue_scan)
     end
     
     %% maybe plot
-    if app.PlotprogressCheckBox.Value && isgraphics(ao_temp.f1)      % may have been closed
+    % may have been closed; axes only exist if Plot progress was on at the start (ticked mid-run: no plots this run)
+    if app.PlotprogressCheckBox.Value && isfield(ao_temp, 'sp1') && isgraphics(ao_temp.f1)
         figure(ao_temp.f1);
         ao_temp.sp1{1}.Children(~ao_temp.pl_idx_line).CData = ao_temp.bead_im;
         ao_temp.sp1{1}.Children(ao_temp.pl_idx_line).XData = ao_temp.cent_mn(2);
@@ -526,6 +572,7 @@ while and(and(n_it <= num_iter, currentZn <= max_Zn), continue_scan)
     ao_data.PSF_all =           ao_temp.PSF_all(ao_temp.iter_filled);
     ao_data.intensity_x_all =   ao_temp.intensity_x_all(ao_temp.iter_filled);
     ao_data.intensity_all =     ao_temp.intensity_all(ao_temp.iter_filled);
+    ao_data.verify_change =     ao_temp.verify_change(ao_temp.iter_filled);   % kept or not: good_correction
     ao_data.mode_data_all =     f_sg_AO_drop_im_sm2(ao_temp.mode_data_all(ao_temp.iter_filled));
     
     % schedule for Continue scan
