@@ -55,7 +55,7 @@ end
 
 %%
 
-app.XYZpatalgotithmDropDown.Items = {'superposition', 'global_GS_Meadowlark', 'superposition_LW', 'global_GS_LW', 'NOVO_CGH_VarI_LW', 'NOVO_CGH_VarIEuclid_LW', 'NOVO_CGH_2PEuclid_LW'}; % , 'global_GS'
+app.XYZpatalgotithmDropDown.Items = {'superposition', 'random_superposition', 'global_GS_Meadowlark', 'random_superposition_WallerLab', 'global_GS_WallerLab', 'NOVO_CGH_VarI_WallerLab', 'NOVO_CGH_VarIEuclid_WallerLab', 'NOVO_CGH_2PEuclid_WallerLab'}; % , 'global_GS'
 app.ImageGenverEditField.Value = 'none';
 app.TriggertypeDropDown.Items = {'Trigger to GUI', 'Trigger to SLM', 'Trigger to both'};
 

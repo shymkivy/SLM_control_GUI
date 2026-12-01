@@ -1,7 +1,7 @@
 clear;
 close all;
 
-addpath(fullfile(fileparts(mfilename('fullpath')), 'calibration_functions'));      % f_SLM_write_lut
+addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))), 'calibration_functions'));      % f_SLM_write_lut
 % (the old 'load stuff for testing' read linear2.lut, which doesn't exist, and was overwritten below anyway)
 % NOTE: fname_save below is the 1920's global LUT in use: writing it replaces that file
 

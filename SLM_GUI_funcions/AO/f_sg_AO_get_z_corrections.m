@@ -75,9 +75,7 @@ for n_point = 1:num_points
         AO_phase(:,:,n_point) = AO_phase(:,:,n_first);
         continue
     end
-    if reg1.zero_outside_phase_diameter
-        temp_phase(~reg1.holo_mask) = 0;
-    end
+    temp_phase(~reg1.pupil_mask) = 0;       % Zernikes: 0 outside the pupil, always (12-01)
     AO_phase(:,:,n_point) = temp_phase;
 end
 

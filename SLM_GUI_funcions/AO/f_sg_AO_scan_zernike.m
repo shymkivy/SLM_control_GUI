@@ -32,7 +32,7 @@ if app.ScanZernikeButton.Value
         zernike_AO_data.frame_start_times = scan_data.frame_start_times;
         zernike_AO_data.zernike_table = app.ZernikeListTable.Data;
         zernike_AO_data.region_data = reg1;
-        zernike_AO_data.zero_outside_phase_diameter = reg1.zero_outside_phase_diameter;   % Zernike modes zeroed outside the pupil (region setting)
+        zernike_AO_data.zero_outside_phase_diameter = reg1.zero_outside_phase_diameter;   % the region box (recorded); modes + frames are 0 outside the pupil always (12-01)
         zernike_AO_data.correction_on = app.ApplyAOcorrectionButton.Value;
         
         save(sprintf('%s\\%s_iter%s.mat',...

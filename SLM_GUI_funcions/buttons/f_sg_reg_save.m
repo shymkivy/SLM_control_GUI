@@ -1,6 +1,6 @@
 function f_sg_reg_save(app)
 % Save region: the editor's geometry (store region_list, shared by every SLM using it) and its params
-% for this SLM + objective (store region_obj_params, added if new), marked GUI-edited for Save ops.
+% for this SLM + objective (store region_obj_params, added if new), marked GUI-edited for Save state.
 % Also the LUT-correction / AO dropdown callbacks.
 
 [reg_list, reg_params] = f_sg_reg_read(app);

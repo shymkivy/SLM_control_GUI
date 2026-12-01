@@ -1,6 +1,6 @@
 function region_list = f_sg_regions_for_slm(app, region_list)
 % the regions of region_list the SLM in use uses (its SLM_params regions_use; empty = all)
-% used at startup / SLM switch (f_sg_load_region_list) and by Load ops
+% used at startup / SLM switch (f_sg_load_region_list) and by Load state
 
 regions_use = app.SLM_ops.SLM_params_use.regions_use;
 if ~isempty(regions_use)

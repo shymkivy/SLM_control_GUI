@@ -16,7 +16,7 @@ imaging = true;
 frame_start_times = zeros(num_planes_all,1);
 stim_times_types = zeros(num_planes_all,2); % should not be more than num scans
 SLM_frame = 1;
-SLM_stim_type = 0;
+%SLM_stim_type = 0;
 n_SLM_stim = 1;
 [num_planes, num_stim] = size(holo_pointers);
 
@@ -30,6 +30,8 @@ tic;
 scan1 = inputSingleScan(session);
 stim_type = min(max(round(scan1(ai_pos)/5*(num_stim-1)) + 1, 1), num_stim); % 1 = blank (0 V); clamped
 f_SLM_update(app.SLM_ops, holo_pointers{1,stim_type}); 
+SLM_stim_type = stim_type;                     % shown now: no second upload / log row at Ready (as _custom, 12-01)
+session.outputSingleScan((stim_type>1)*5);     % stim marker matches what is shown from the start
 pause(0.01)
 frame_start_times(1) = toc;
 

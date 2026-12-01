@@ -40,9 +40,7 @@ n = zernike_data(row,2);
 m = zernike_data(row,3);
 
 [Z_nm, ~, ~] = f_sg_zernike_pol(rho, theta, n, m);
-if reg1.zero_outside_phase_diameter
-    Z_nm(rho>1) = 0;
-end
+Z_nm(rho>1) = 0;        % always (12-01)
 
 phase = Z_nm*weight;
 

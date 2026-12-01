@@ -10,9 +10,7 @@ xln = linspace(-reg1.SLMn/reg1.phase_diameter, reg1.SLMn/reg1.phase_diameter, re
 all_modes = zeros(reg1.SLMm, reg1.SLMn, num_modes);
 for n_mode = 1:num_modes
     Z_nm = f_sg_zernike_pol(rho, theta, zernike_nm(n_mode,1), zernike_nm(n_mode,2));
-    if reg1.zero_outside_phase_diameter
-        Z_nm(rho>1) = 0;
-    end
+    Z_nm(rho>1) = 0;        % Zernikes are defined for rho <= 1 only (12-01: always, not the region box)
     all_modes(:,:,n_mode) = Z_nm;
 end
 

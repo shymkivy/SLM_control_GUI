@@ -63,8 +63,9 @@ ops.SLM_params_use = SLM_params;
 
 
 %% Parameters
-ops.use_TLDC = 0;           % otherwise wait for trigger
+ops.use_TLDC = 0;           % Thorlabs camera: not working (see the check below); use the photodiode
 ops.use_photodiode = 1;
+photodiode_ai = 1;          % DAQ analog input of the photodiode (ai1); the device is ops.NI_DAQ_dvice (rig file)
 ops.plot_phase = 1;
 
 ops.NumGray = 256;          % bit depth
@@ -88,6 +89,11 @@ save_pref = '1064_check_Fianium_maitai_corr2';
 %save_pref = '1064_slm5221_fianium';
 
 ops.NumRegions = ops.num_regions_m  * ops.num_regions_n;
+
+if ops.use_TLDC     % before the SLM starts, not after the run
+    error(['Camera (TLDC) mode does not work: f_TLDC_initialize needs ops.working_dir (no longer in ops) ' ...
+        'and the TLDC_MEX library. Use the photodiode (ops.use_photodiode = 1, ops.use_TLDC = 0).']);
+end
 
 %% add paths and create save name
 ops.time_stamp = sprintf('%s_%sh_%sm',datetime('now','Format','y_M_d'),datetime('now','Format','HH'),datetime('now','Format','mm'));    % datetime: mm = minutes, MM = month
@@ -170,7 +176,7 @@ if ops.use_photodiode
     
     % last time differential setting worked well, with diff switch on on
     % the daq as well. single ended on both stopped working for some reason
-    session.addinput('dev2','ai1','Voltage');
+    session.addinput(ops.NI_DAQ_dvice, sprintf('ai%d', photodiode_ai), 'Voltage');   % was 'dev2', 'ai1' hard-coded
     % make the data acquisition 'SingleEnded, to separate the '
 %     for nchan = 1:length(session.Channels)
 %         if strcmpi(session.Channels(nchan).ID(1:2), 'ai')
@@ -188,7 +194,7 @@ end
 if ops.sdkObj.SDK_created == 1 && strcmpi(cont1, 'y')
     region_gray = zeros(ops.NumGray*numel(regions_run),2);
     
-    SLM_blank = ops.guiObj.generateBlank();
+    SLM_blank = ops.guiObj.generateBlankP();     % a pointer: a plain matrix fails in f_SLM_update once a WFC is set
     f_SLM_update(ops, SLM_blank);
     
     SLM_mask = ops.guiObj.init_pointer();
@@ -291,8 +297,12 @@ if ops.sdkObj.SDK_created == 1 && strcmpi(cont1, 'y')
         end
     end
     f_SLM_update(ops, SLM_blank);
-    
-    if ops.use_photodiode
+
+    % saved ops without the SDK / ImageGen / GUI objects (their C pointers make the file warn on load, M2);
+    % s23 reads the SLM from ops.SLM_params_use
+    ops_obj = ops;
+    ops = rmfield(ops, intersect(fieldnames(ops), {'sdkObj', 'igObj', 'guiObj'}));
+    if ops_obj.use_photodiode
         save([ops.save_lut_dir '\photodiode_' ops.save_file_name], 'region_gray', 'AI_intensity', 'ops', '-v7.3');
         new_dir1 = [ops.save_lut_dir '\photodiode_' ops.save_file_name(1:end-4)];
         % dump the AI measurements to a csv file
@@ -305,8 +315,9 @@ if ops.sdkObj.SDK_created == 1 && strcmpi(cont1, 'y')
         end
     end
     if ops.use_TLDC
-        save([ops.save_path '\TDLC_' ops.save_file_name], 'region_gray', 'calib_im_series', 'ops', '-v7.3');
+        save([ops.save_lut_dir '\TDLC_' ops.save_file_name], 'region_gray', 'calib_im_series', 'ops', '-v7.3');   % was ops.save_path (undefined)
     end
+    ops = ops_obj;                               % the objects again, to close the SLM below
 else
     disp('Not running anything...')
 end

@@ -23,6 +23,7 @@ end
 
 %%
 app.SLM_ops = f_SLM_default_ops(GUI_dir);
+f_sg_saved_state_file(GUI_dir);      % first run after the 12-01 rename: an old SLM_GUI_local_ops.mat -> SLM_GUI_saved_state.mat
 
 %% create calibration dirs
 ops = app.SLM_ops;
@@ -45,6 +46,11 @@ if app.SLM_ops.sdkObj.SDK_created
     app.ActivateSLMLamp.Color = [0.00,1.00,0.00];
 end
 f_sg_initialize_GUI_params(app);
+app.SavestateButton.Tooltip = ['Save what you changed in the GUI (region params and geometries, the SLMs'' LUT / WFC / ' ...
+    'regions used, pattern groups, dropdown choices) to SLM_GUI_saved_state.mat in the GUI folder. Settings files: ' ...
+    'f_SLM_default_ops.m (repo defaults), f_SLM_local_ops.m (this rig)'];
+app.LoadstateButton.Tooltip = ['Load SLM_GUI_saved_state.mat: merges the saved GUI changes into the current settings ' ...
+    '(entries not in the file are kept). An old SLM_GUI_local_ops.mat is renamed to it the first time'];
 app.modestofitEditField.Tooltip = ['Modes to fit vs depth, as OSA Zernike numbers from 0 (as the Plot fit legend; ' ...
     '3 = (2,-2) astigmatism, 4 = defocus, 12 = spherical), e.g. 3 5 7, 3:10 or 3:2:11. Only these get a fitted ' ...
     'weight. Empty = all measured modes. AO files store index = number + 1'];
@@ -58,6 +64,6 @@ app.AcceptanceminthreshEditField.Tooltip = ['Sequential: keep a mode''s fix only
     'drop, 0.01 keeps only gains of 1% or more; -Inf keeps every fix (as before). A rejected fix is taken off ' ...
     '(good_correction 0, change in ao_data.verify_change); the step size and the layer check are unchanged'];
 
-%f_sg_ops_load(app);
+%f_sg_state_load(app);
 
 end

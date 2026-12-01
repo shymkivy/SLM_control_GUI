@@ -5,24 +5,32 @@
 %
 % 1) Run once with dry_run = true  -> lists what would change, writes nothing
 % 2) Set dry_run = false and run again -> fixes the listed files
+% Backup folders are skipped; already-clean files are only read, not touched.
 
 %% settings
-dry_run = false;
+dry_run = true;
 
 folders = {
-    'C:\Users\ys2605\Desktop\stuff\SLM_GUI\SLM_calibration'
-    % 'C:\Users\ys2605\Desktop\stuff\SLM_GUI\SLM_outputs'    % ~39 GB, slow: uncomment when ready
+    % 'C:\Users\ys2605\Desktop\stuff\SLM_GUI\SLM_calibration'     % this PC: done 11-03
+    'C:\Users\ys2605\Desktop\stuff\SLM_GUI\SLM_outputs'                                % this PC, ~39 GB: slow
+    '\\BESTIA_SLM\Users\rylab_901c_slm\Desktop\Yuriy\SLM_GUI\SLM_calibration'          % rig
+    '\\BESTIA_SLM\Users\rylab_901c_slm\Desktop\Yuriy\SLM_GUI\SLM_outputs'             % rig, over the network: slowest
+    };
+
+% files that crash MATLAB on load (damaged): full paths. If MATLAB crashes, the last line of the
+% progress log (path printed at the start) is the file; add it here and run again.
+skip = {
     };
 
 %% paths (GUI classes must be on the path so saved SDK/ImageGen objects can be rebuilt)
 this_dir = fileparts(mfilename('fullpath'));
-gui_dir = fileparts(this_dir);
+gui_dir = fileparts(fileparts(this_dir));       % this file is in SLM_calibration_scripts\tools
 addpath(genpath(fullfile(gui_dir, 'SLM_GUI_funcions')));
 addpath(this_dir);
 
 %% run
 warn_state = warning('off', 'backtrace');      % shorter warning lines
-report = fix_mat_pointers(folders, dry_run);
+report = fix_mat_pointers(folders, dry_run, skip);
 warning(warn_state);
 
 %% files that need attention

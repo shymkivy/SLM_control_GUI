@@ -20,7 +20,7 @@ fname_data = '4x8_5400mW_photodiode_lut_spirit_victor_32r_2025_6_26_11h_06m.mat'
 %save_tag = 'globar_cor';
 save_tag = 'victor111';
 
-addpath([pwd '\calibration_functions']);
+addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))), 'calibration_functions'));   % SLM_calibration_scripts\calibration_functions
 %addpath([pwd '/calibration_functions']);
 
 %%
@@ -49,7 +49,7 @@ intens_all = data_load.AI_intensity;
 
 ops_lut = data_load.ops;
 
-if isfield(ops_lut, 'sdkObj')
+if isfield(ops_lut, 'SLM_params_use')     % new-style file (s1 saves ops without the SDK objects since 12-01)
     SLMm = ops_lut.SLM_params_use.height;
     SLMn = ops_lut.SLM_params_use.width;
 else
@@ -129,7 +129,7 @@ if isfield(data_load.ops, 'lut_correction_fname')
         end
         f_lut_prior_lut_note(lut_corr_load, slm_params.lut_fname, prior_fname);
         lut_corr_data2.lut_corr = lut_corr_load.lut_corr;
-        if isfield(lut_corr_load.ops, 'sdkObj')          % new-style file, as above
+        if isfield(lut_corr_load.ops, 'SLM_params_use')  % new-style file, as above
             SLMm = lut_corr_load.ops.SLM_params_use.height;
             SLMn = lut_corr_load.ops.SLM_params_use.width;
         else

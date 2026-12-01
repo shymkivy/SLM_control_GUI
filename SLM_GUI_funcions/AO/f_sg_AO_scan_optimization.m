@@ -34,7 +34,7 @@ ao_params.reg_factor = app.WregfactorEditField.Value;
 reg1 = f_sg_get_reg_deets(app, ao_params.region_name);
 
 ao_params.region_params = f_sg_strip_region_params(reg1);     % saved only; keeps SLMm/SLMn/phase_diameter
-ao_params.zero_outside_phase_diameter = reg1.zero_outside_phase_diameter;   % Zernike modes + frame zeroed outside the pupil (region setting)
+ao_params.zero_outside_phase_diameter = reg1.zero_outside_phase_diameter;   % the region box (recorded); modes + frames are 0 outside the pupil always (12-01)
 ao_params.init_coord = app.current_SLM_coord;
 
 ao_temp.current_coord = app.current_SLM_coord;
@@ -116,9 +116,7 @@ init_holo_phase = f_sg_PhaseHologram2(coord_corr, reg1);
 complex_exp_corr = exp(1i*(init_holo_phase + ao_temp.init_AO_phase));
 SLM_phase_corr = angle(complex_exp_corr);
 
-if reg1.zero_outside_phase_diameter
-    SLM_phase_corr(~reg1.holo_mask) = 0;
-end
+SLM_phase_corr(~reg1.pupil_mask) = 0;       % AO frame: 0 outside the pupil always (12-01)
 
 % apply lut and upload
 init_SLM_phase_corr_lut = ao_temp.init_SLM_phase_corr_lut;
@@ -600,9 +598,7 @@ current_holo_phase = f_sg_PhaseHologram2(current_coord_corr, reg1);
 complex_exp_corr = exp(1i*(current_holo_phase+current_AO_phase));
 SLM_phase_corr = angle(complex_exp_corr);
 
-if reg1.zero_outside_phase_diameter
-    SLM_phase_corr(~reg1.holo_mask) = 0;
-end
+SLM_phase_corr(~reg1.pupil_mask) = 0;       % AO frame: 0 outside the pupil always (12-01)
 
 % apply lut and upload
 init_SLM_phase_corr_lut = ao_temp.init_SLM_phase_corr_lut;

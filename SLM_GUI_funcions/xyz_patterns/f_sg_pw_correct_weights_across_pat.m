@@ -64,6 +64,7 @@ for n_pat = 1:num_pat
     coord.W_est = tab_pat.W_est;
 
     [holo_phase, coord_corr] = f_sg_xyz_gen_holo(coord, reg1);
+    holo_phase = f_sg_zero_outside_pupil(holo_phase, reg1, abs(coord_corr.xyzp(:,3)) > 1e-9);   % targets with depth (12-01, as uploads)
     
     if reg1.zero_outside_phase_diameter
         for n_ph = 1:numel(coord.W_est)

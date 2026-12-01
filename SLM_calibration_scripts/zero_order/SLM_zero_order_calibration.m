@@ -21,8 +21,8 @@ end
 clear;
 
 %% initialize params
-script_dir = fileparts(mfilename('fullpath'));
-gui_dir = [script_dir '\\..'];
+script_dir = fileparts(fileparts(mfilename('fullpath')));     % SLM_calibration_scripts (this file is in zero_order\)
+gui_dir = fileparts(script_dir);
 
 addpath(genpath(script_dir));
 addpath(gui_dir);

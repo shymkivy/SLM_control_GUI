@@ -118,7 +118,8 @@ classdef imGen4851 < handle
         function initHologramGenerator(ops, num_iter)
             if ~exist('num_iter', 'var'); num_iter = ops.num_iter; end
 
-            ops.HG = calllib('ImageGen', 'Initialize_HologramGenerator',...
+            % 4.851 ImageGen.h + .dll export 'Initalize_HologramGenerator' (sic); 'Initialize_' does not exist there (11-30)
+            ops.HG = calllib('ImageGen', 'Initalize_HologramGenerator',...
                 ops.width, ops.height, num_iter);
             if ~ops.HG
                 fprintf('Hologram generator init failed\n');

@@ -3,7 +3,7 @@ function f_sg_LUT_run_calibration(app)
 if app.RunLUTcalibrationButton.Value
     % not available: the scan it needs (f_sg_EOF_scan) doesn't exist and time_stamp / SLM_ref_im_pointer are undefined,
     % so it always failed (hidden by the catch below). LUT calibration runs from SLM_lut_s1_run_calibration.m
-    disp('Run LUT calibration is not available in the GUI: use SLM_calibration_scripts\SLM_lut_s1_run_calibration.m');
+    disp('Run LUT calibration is not available in the GUI: use SLM_calibration_scripts\lut\SLM_lut_s1_run_calibration.m');
     app.RunLUTcalibrationButton.Value = 0;
     app.RunLUTcalibReadyLamp.Color = [0.80,0.80,0.80];
     return

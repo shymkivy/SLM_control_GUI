@@ -1,7 +1,7 @@
-function f_sg_ops_save(app)
-% Save ops = layer 3 of the config (MATLAB_CONFIG_LAYERS_PLAN.md): only what was changed in the GUI, for
+function f_sg_state_save(app)
+% Save state = layer 3 of the config (MATLAB_CONFIG_LAYERS_PLAN.md): only what was changed in the GUI, for
 % every SLM (region params, region geometries, the SLM settings the GUI changes: LUT, WFC, regions_use),
-% + pattern groups and dropdowns. Paths and hardware settings stay in f_SLM_default_ops. Load ops merges it.
+% + pattern groups and dropdowns. Paths and hardware settings stay in f_SLM_default_ops. Load state merges it.
 
 ops = app.SLM_ops;
 ed = struct('SLM', {{}}, 'region', {{}}, 'region_params', {{}});
@@ -24,9 +24,9 @@ saved_data.dd.SelectRegionDropDown = app.SelectRegionDropDown.Value;
 saved_data.dd.PatterngroupDropDown = app.PatterngroupDropDown.Value;
 saved_data.dd.CurrentregionDropDown = app.CurrentregionDropDown.Value;
 
-fname = [ops.GUI_dir '\SLM_GUI_local_ops.mat'];
+fname = f_sg_saved_state_file(ops.GUI_dir);      % SLM_GUI_saved_state.mat (was SLM_GUI_local_ops.mat, 12-01)
 save(fname, 'saved_data');
-fprintf('Save ops: changed in the GUI: %d SLM, %d region, %d region-params entries; %d pattern groups -> %s\n', ...
+fprintf('Save state: changed in the GUI: %d SLM, %d region, %d region-params entries; %d pattern groups -> %s\n', ...
     numel(saved_data.SLM_params), numel(saved_data.region_list), numel(saved_data.region_obj_params), ...
     numel(saved_data.xyz_patterns), fname);
 

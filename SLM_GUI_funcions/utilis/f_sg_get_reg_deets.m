@@ -61,6 +61,7 @@ region_obj_params.SLMn = SLMn;
 region_obj_params.m_idx = m_idx;
 region_obj_params.n_idx = n_idx;
 region_obj_params.holo_mask = holo_mask;
+region_obj_params.pupil_mask = RHO <= 1;       % the pupil circle always (defocus / Zernike parts are 0 outside it, f_sg_zero_outside_pupil)
 
 % WFC of this region in radians at the region's wavelength (same optical path, phase ~ 1/wavelength);
 % added before the LUTs in f_sg_lut_apply_reg_corr

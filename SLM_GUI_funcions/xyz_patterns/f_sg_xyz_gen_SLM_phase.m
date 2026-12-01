@@ -8,9 +8,14 @@ function [SLM_phase, holo_phase, SLM_phase_corr, holo_phase_corr, AO_phase, ao_i
 coord_corr = f_sg_xyz_coord_to_slm(reg1, coord, false);
 coord_corr_zcomp = f_sg_xyz_coord_to_slm(reg1, coord, apply_AO && app.CompensatezCheckBox.Value);
 n_beyond = sum(any(abs(coord_corr_zcomp.xyzp(:,1:2)) > reg1.phase_diameter/4, 2));
+% pupil rule (12-01, as Python): defocus and Zernikes are defined for rho <= 1 only. A target with depth (z on the
+% SLM ~= 0, after Compensate z + offset + affine; zero-order points stay 0) or with AO is 0 outside the pupil
+% (f_sg_zero_outside_pupil) whatever the region box: per target before the sum (superposition), or the whole
+% pattern when the method optimises all targets together. x/y-only targets keep their grating outside.
+has_depth = abs(coord_corr_zcomp.xyzp(:,3)) > 1e-9;
 
 if ~exist('phase_synthesis_disk_method', 'var')
-    phase_synthesis_disk_method = 'global_GS_LW';%  FFT, superposition_LW, global_GS_LW, NOVO_CGH_VarI_LW, NOVO_CGH_VarIEuclid_LW, NOVO_CGH_2PEuclid_LW
+    phase_synthesis_disk_method = 'global_GS_WallerLab';%  FFT, random_superposition_WallerLab, global_GS_WallerLab, NOVO_CGH_VarI_WallerLab, NOVO_CGH_VarIEuclid_WallerLab, NOVO_CGH_2PEuclid_WallerLab
 end
 
 holo_phase = [];
@@ -33,22 +38,37 @@ System.source = f_sg_get_beam_amp(reg1, app.UsegaussianbeamampCheckBox.Value);
 NovoCGHOptions.HighThreshold = 0.5;
 NovoCGHOptions.LowThreshold = 0.1;
 
-if strcmpi(method, 'Superposition')
+if strcmpi(method, 'Superposition') || strcmpi(method, 'random_superposition')
     
     holo_phase = f_sg_PhaseHologram2(coord_corr_zcomp, reg1);
+
+    % random_superposition (12-01): a fixed random phase per target from ops.random_superposition_seed; positions and
+    % |weights| unchanged, only the targets' relative phases (spreads the uneven spots / ghosts of the all-in-phase sum)
+    W = coord.W_est(:);
+    W_corr = coord_corr.W_est(:);
+    if strcmpi(method, 'random_superposition')
+        if ~isfield(app.SLM_ops, 'random_superposition_seed')
+            error('random_superposition: ops.random_superposition_seed missing (set it in f_SLM_default_ops.m)');
+        end
+        theta = f_sg_random_target_phases(numel(W), app.SLM_ops.random_superposition_seed);
+        W = W.*exp(1i*theta);
+        W_corr = W_corr.*exp(1i*theta);
+    end
     
     % add ao corrections
     if apply_AO
         % ao use uncorrected coords
         AO_phase = f_sg_AO_get_z_corrections(app, reg1, coord.xyzp(:,3));
-        holo_phase_corr = holo_phase+AO_phase;
-    else
+        holo_phase_corr = f_sg_zero_outside_pupil(holo_phase+AO_phase, reg1);     % with AO every target: 0 outside
+    end
+    holo_phase = f_sg_zero_outside_pupil(holo_phase, reg1, has_depth);             % targets with depth: 0 outside
+    if ~apply_AO
         holo_phase_corr = holo_phase;
     end
     
-    complex_exp = sum(exp(1i*(holo_phase)).*reshape(coord.W_est,[1 1 numel(coord.W_est)]),3);
+    complex_exp = sum(exp(1i*(holo_phase)).*reshape(W,[1 1 numel(W)]),3);
     if apply_AO
-        complex_exp_corr = sum(exp(1i*(holo_phase_corr)).*reshape(coord_corr.W_est,[1 1 numel(coord_corr.W_est)]),3);
+        complex_exp_corr = sum(exp(1i*(holo_phase_corr)).*reshape(W_corr,[1 1 numel(W_corr)]),3);
     else
         complex_exp_corr = complex_exp;
     end
@@ -65,15 +85,15 @@ if strcmpi(method, 'Superposition')
         if strcmpi(phase_synthesis_disk_method, 'FFT')
             complex_disk = fftshift(ifft2(ifftshift(sqrt(mask_disk).*exp(1i*2*pi*randn(reg1.SLMm, reg1.SLMn)))));
         else
-            if strcmpi(phase_synthesis_disk_method, 'global_GS_LW')
+            if strcmpi(phase_synthesis_disk_method, 'global_GS_WallerLab')
                 Hologram = function_globalGS(System, defocus_cpx, mask_disk);
-            elseif strcmpi(phase_synthesis_disk_method, 'superposition_LW')
+            elseif strcmpi(phase_synthesis_disk_method, 'random_superposition_WallerLab')
                 Hologram = function_Superposition(System, defocus_cpx, mask_disk);
-            elseif strcmpi(phase_synthesis_disk_method, 'NOVO_CGH_VarI_LW')
+            elseif strcmpi(phase_synthesis_disk_method, 'NOVO_CGH_VarI_WallerLab')
                 Hologram = function_NOVO_CGH_VarI( System, defocus_cpx, mask_disk, 0, NovoCGHOptions);
-            elseif strcmpi(phase_synthesis_disk_method, 'NOVO_CGH_VarIEuclid_LW')
+            elseif strcmpi(phase_synthesis_disk_method, 'NOVO_CGH_VarIEuclid_WallerLab')
                 Hologram = function_NOVO_CGH_VarIEuclid(System, defocus_cpx, mask_disk, 0);
-            elseif strcmpi(phase_synthesis_disk_method, 'NOVO_CGH_2PEuclid_LW')
+            elseif strcmpi(phase_synthesis_disk_method, 'NOVO_CGH_2PEuclid_WallerLab')
                 Hologram = function_NOVO_CGH_TPEuclid(System, defocus_cpx, mask_disk.^2, 0);
             end
             %phase_disk = Hologram.phase;
@@ -104,6 +124,16 @@ if strcmpi(method, 'Superposition')
     else
         SLM_phase_corr = SLM_phase;
     end
+    if app.MakedisksCheckBox.Value
+        % the disk field spans the whole SLM (it undoes the per-target zeroing): with any target with depth / AO,
+        % the whole pattern is 0 outside the pupil (as the joint methods)
+        if any(has_depth)
+            SLM_phase = f_sg_zero_outside_pupil(SLM_phase, reg1);
+        end
+        if any(has_depth) || apply_AO
+            SLM_phase_corr = f_sg_zero_outside_pupil(SLM_phase_corr, reg1);
+        end
+    end
 
 elseif strcmpi(method, 'global_GS_Meadowlark')
     % GS optimises all planes together, so z-dependent AO can't go in. One plane: AO is one pupil phase for that
@@ -117,6 +147,13 @@ elseif strcmpi(method, 'global_GS_Meadowlark')
         ao_ignored = double(apply_AO);
         SLM_phase = f_sg_xyz_gen_holo_MGS(app, coord_corr, reg1);
         SLM_phase_corr = SLM_phase;
+    end
+    % joint optimisation: the whole pattern 0 outside the pupil if any target has depth (or AO went in)
+    if any(has_depth)
+        SLM_phase = f_sg_zero_outside_pupil(SLM_phase, reg1);
+    end
+    if any(has_depth) || (apply_AO && ~ao_ignored)
+        SLM_phase_corr = f_sg_zero_outside_pupil(SLM_phase_corr, reg1);
     end
 else
     
@@ -179,18 +216,22 @@ else
         figure(); imagesc(abs(fftshift(fft2(complex_pts(:,:,n_z)))))
 
     else
-        if strcmpi(method, 'superposition_LW')
+        if strcmpi(method, 'random_superposition_WallerLab')
             Hologram = function_Superposition(System, defocus_cpx, mask_all);
-        elseif strcmpi(method, 'global_GS_LW')
+        elseif strcmpi(method, 'global_GS_WallerLab')
             Hologram = function_globalGS(System, defocus_cpx, mask_all);
-        elseif strcmpi(method, 'NOVO_CGH_VarI_LW')
+        elseif strcmpi(method, 'NOVO_CGH_VarI_WallerLab')
             Hologram = function_NOVO_CGH_VarI( System, defocus_cpx, mask_all, z_all, NovoCGHOptions);
-        elseif strcmpi(method, 'NOVO_CGH_VarIEuclid_LW')
+        elseif strcmpi(method, 'NOVO_CGH_VarIEuclid_WallerLab')
             Hologram = function_NOVO_CGH_VarIEuclid(System, defocus_cpx, mask_all, z_all);
-        elseif strcmpi(method, 'NOVO_CGH_2PEuclid_LW')
+        elseif strcmpi(method, 'NOVO_CGH_2PEuclid_WallerLab')
             Hologram = function_NOVO_CGH_TPEuclid(System, defocus_cpx, mask_all.^2, z_all);
         end
         SLM_phase_corr = Hologram.phase;
+    end
+    % joint optimisation: the whole pattern 0 outside the pupil if any target has depth or AO (in the defocus stack)
+    if any(has_depth) || apply_AO
+        SLM_phase_corr = f_sg_zero_outside_pupil(SLM_phase_corr, reg1);
     end
     SLM_phase = SLM_phase_corr;
 end

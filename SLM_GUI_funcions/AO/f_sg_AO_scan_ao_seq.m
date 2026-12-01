@@ -16,9 +16,7 @@ for n_scan = 1:num_scans
     complex_exp_corr = exp(1i*(holo_phase + input_AO_phase + ao_corr));
     SLM_phase_corr = angle(complex_exp_corr);
     
-    if reg1.zero_outside_phase_diameter
-        SLM_phase_corr(~reg1.holo_mask) = 0;
-    end
+    SLM_phase_corr(~reg1.pupil_mask) = 0;       % AO frame: defocus / Zernikes, 0 outside the pupil always (12-01)
     
     % apply lut
     init_SLM_phase_corr_lut(reg1.m_idx, reg1.n_idx) = f_sg_lut_apply_reg_corr(SLM_phase_corr, reg1);

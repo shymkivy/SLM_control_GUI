@@ -76,7 +76,7 @@ if ~strcmpi(pattern, 'none')
     end
     if n_beyond_all
         method = app.XYZpatalgotithmDropDown.Value;
-        if strcmpi(method, 'superposition')
+        if strcmpi(method, 'superposition') || strcmpi(method, 'random_superposition')
             what = 'wrapped to the opposite side';
         elseif strcmpi(method, 'global_GS_Meadowlark')
             what = 'misplaced';

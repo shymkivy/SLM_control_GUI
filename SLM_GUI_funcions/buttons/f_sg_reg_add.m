@@ -1,7 +1,7 @@
 function f_sg_reg_add(app)
 % Add region: the editor's region (name + geometry) to the store and to the SLM in use (its regions_use),
 % with the editor's params for this SLM + objective if it has none yet (existing params are kept: edit
-% them and press Save region). Marked GUI-edited for Save ops.
+% them and press Save region). Marked GUI-edited for Save state.
 
 [region1, reg_params] = f_sg_reg_read(app);
 t = f_sg_default_templates();

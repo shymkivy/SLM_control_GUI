@@ -11,9 +11,7 @@ defocus_phase = f_sg_DefocusPhase(reg1)*defocus_weight;
 % defocus equation
 defocus_phase2 = f_sg_DefocusPhase2(reg1)*defocus_weight;
 
-if reg1.zero_outside_phase_diameter
-    defocus_phase(~reg1.holo_mask) = 0;
-end
+defocus_phase(~reg1.pupil_mask) = 0;        % defocus: 0 outside the pupil always (12-01)
 
 %sum(sum(defocus_phase2*2/reg1.SLMm*2/reg1.SLMn))
             

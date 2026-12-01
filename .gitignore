@@ -7,3 +7,9 @@
 *.png
 *.tif
 *.lnk
+# rig-only settings (C9), repo root only; the template examples/f_SLM_local_ops_example.m is tracked
+/f_SLM_local_ops.m
+
+# written by the Meadowlark Blink SDK into the working folder (debug log, transfer times)
+sdk_debug.txt
+tfr_time.txt

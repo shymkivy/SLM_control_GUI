@@ -16,9 +16,7 @@ num_modes = size(zernike_table,1);
 all_modes = zeros(SLMm, SLMn, num_modes);
 for n_mode = 1:num_modes
     Z_nm = f_sg_zernike_pol(rho, theta, zernike_table(n_mode,2), zernike_table(n_mode,3));
-    if reg1.zero_outside_phase_diameter
-        Z_nm(rho>1) = 0;
-    end
+    Z_nm(rho>1) = 0;        % always (12-01)
     all_modes(:,:,n_mode) = Z_nm;
 end
 
@@ -54,6 +52,7 @@ for n_plane = 1:num_scans
 
     holo_phase_corr_lut = init_phase_corr_lut;
     holo_phase_corr = angle(exp(1i*(init_phase + AO_phase + all_modes(:,:,row)*n_weight)));
+    holo_phase_corr(~reg1.pupil_mask) = 0;      % Zernike scan frame: 0 outside the pupil, always (12-01)
     
     holo_phase_corr_lut(reg1.m_idx, reg1.n_idx) = f_sg_lut_apply_reg_corr(holo_phase_corr, reg1);
     holo_pointers{n_plane} = f_sg_initialize_pointer(app);

@@ -35,6 +35,10 @@ elseif strcmpi(pattern, 'zernike')
     % centre fields = offset from the region centre; radius 0 = half the region's smaller side
     zern_r = app.RadiusEditField.Value;
     if zern_r == 0; zern_r = min(reg1.SLMm, reg1.SLMn)/2; end
+    % Zernikes are defined inside their circle only (rho <= 1): phase 0 outside it, below (12-01, as Python)
+    [cc, rr] = meshgrid(0:reg1.SLMn-1, 0:reg1.SLMm-1);
+    zern_outside = hypot(cc - double(int32(floor(reg1.SLMn/2) + app.CenterXEditField.Value)), ...
+                         rr - double(int32(floor(reg1.SLMm/2) + app.CenterYEditField.Value))) > double(int32(zern_r));
     pointer = app.SLM_ops.igObj.generateZernike(int32(floor(reg1.SLMn/2) + app.CenterXEditField.Value), ...
             int32(floor(reg1.SLMm/2) + app.CenterYEditField.Value),...
             int32(zern_r), app.PistonEditField.Value,...
@@ -93,5 +97,8 @@ end
 
 
 holo_phase = f_sg_poiner_to_im(pointer, reg1.SLMm, reg1.SLMn);
+if strcmpi(pattern, 'zernike')
+    holo_phase(zern_outside) = pi;      % gray 128 = phase 0 after the -pi of the upload / preview
+end
 
 end

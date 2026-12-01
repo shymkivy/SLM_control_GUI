@@ -1,13 +1,13 @@
-function f_sg_ops_load(app)
-% Load ops = layer 3 of the config (MATLAB_CONFIG_LAYERS_PLAN.md): the saved GUI changes are merged into
+function f_sg_state_load(app)
+% Load state = layer 3 of the config (MATLAB_CONFIG_LAYERS_PLAN.md): the saved GUI changes are merged into
 % the store by key (every SLM; entries not in the file are kept), then the SLM in use is refreshed.
 % Older files (no format field: one SLM's regions + params, a full snapshot) merge the same way.
 % Pattern groups and dropdowns as before.
 
-fname = [app.SLM_ops.GUI_dir '\SLM_GUI_local_ops.mat'];      % where f_sg_ops_save writes
+fname = f_sg_saved_state_file(app.SLM_ops.GUI_dir);      % where f_sg_state_save writes; an old SLM_GUI_local_ops.mat is copied to it once
 
 if ~exist(fname, 'file')
-    fprintf('Load ops: no %s (Save ops writes it)\n', fname);
+    fprintf('Load state: no %s (Save state writes it)\n', fname);
     return
 end
 
@@ -15,7 +15,7 @@ load_data = load(fname, 'saved_data');
 load_data = load_data.saved_data;
 t = f_sg_default_templates();
 
-%% merge into the store; loaded entries count as GUI changes (saved again by the next Save ops)
+%% merge into the store; loaded entries count as GUI changes (saved again by the next Save state)
 n_slm = 0; n_reg = 0; n_rp = 0;      % parts missing from the file are skipped (no direct field reads below)
 if isfield(load_data, 'SLM_params') && ~isempty(load_data.SLM_params)
     app.SLM_ops.SLM_params = f_sg_merge_entries(app.SLM_ops.SLM_params, load_data.SLM_params, t.keys.SLM, t.SLM);
@@ -33,7 +33,7 @@ if isfield(load_data, 'region_obj_params') && ~isempty(load_data.region_obj_para
     for k = 1:numel(lp); f_sg_mark_edited(app, 'region_params', {lp(k).SLM_name, lp(k).obj_name, lp(k).reg_name}); end
     n_rp = numel(lp);
 end
-fprintf('Load ops: merged %d SLM, %d region, %d region-params entries from %s\n', n_slm, n_reg, n_rp, fname);
+fprintf('Load state: merged %d SLM, %d region, %d region-params entries from %s\n', n_slm, n_reg, n_rp, fname);
 
 %% SLM in use: its (maybe changed) store entry, region view; a changed LUT is loaded as the LUT dropdown does
 cur = app.SLM_ops.SLM_params(strcmpi({app.SLM_ops.SLM_params.SLM_name}, app.SLM_ops.SLM_type));
@@ -50,7 +50,7 @@ end
 if isfield(load_data, 'xyz_patterns') && ~isempty(load_data.xyz_patterns)
     temp_xyz = load_data.xyz_patterns;
 else
-    disp('Load ops: file has no pattern groups, kept the current ones');
+    disp('Load state: file has no pattern groups, kept the current ones');
     temp_xyz = app.xyz_patterns;
 end
 for n_pat = 1:numel(temp_xyz)
@@ -80,10 +80,10 @@ if isfield(dd, 'SelectRegionDropDown')
     sel_reg = dd.SelectRegionDropDown;
 else
     sel_reg = app.SelectRegionDropDown.Value;
-    disp('Load ops: file has no saved region selection, kept the current one');
+    disp('Load state: file has no saved region selection, kept the current one');
 end
 if ~any(strcmpi(sel_reg, reg_names))
-    fprintf('Load ops: saved region ''%s'' not used on %s, selected ''%s''\n', sel_reg, app.SLMtypeDropDown.Value, reg_names{1});
+    fprintf('Load state: saved region ''%s'' not used on %s, selected ''%s''\n', sel_reg, app.SLMtypeDropDown.Value, reg_names{1});
     sel_reg = reg_names{1};
 end
 app.SelectRegionDropDown.Value = sel_reg;
@@ -95,11 +95,11 @@ if isfield(dd, 'PatterngroupDropDown')
     sel_pat = dd.PatterngroupDropDown;
 else
     sel_pat = app.PatterngroupDropDown.Value;
-    disp('Load ops: file has no saved pattern group selection, kept the current one');
+    disp('Load state: file has no saved pattern group selection, kept the current one');
 end
 pat_idx = find(strcmpi(sel_pat, {app.xyz_patterns.pat_name}), 1);
 if isempty(pat_idx)
-    fprintf('Load ops: saved pattern group ''%s'' not in the file, selected ''%s''\n', sel_pat, app.xyz_patterns(1).pat_name);
+    fprintf('Load state: saved pattern group ''%s'' not in the file, selected ''%s''\n', sel_pat, app.xyz_patterns(1).pat_name);
     pat_idx = 1;
 end
 
