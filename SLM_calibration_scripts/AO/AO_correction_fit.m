@@ -312,4 +312,16 @@ AO_correction = rmfield(AO_correction, intersect(fieldnames(AO_correction), {'fi
 
 
 %%
-save([fpath save_fname '.mat'], 'AO_correction');
+save_fpath = [fpath save_fname '.mat'];
+if exist(save_fpath, 'file')            % an earlier AO correction (maybe in use): ask before replacing it
+    old_corr = load(save_fpath, 'AO_correction');
+    if isfield(old_corr, 'AO_correction') && isequaln(old_corr.AO_correction, AO_correction)
+        fprintf('%s already holds this AO correction: not rewritten\n', save_fpath);
+        return
+    end
+    if ~strcmpi(input(sprintf('%s exists (a different AO correction). Overwrite? [y]: ', save_fpath), 's'), 'y')
+        error('Not saved: %s exists (change save_fname to write a new file)', save_fpath);
+    end
+end
+save(save_fpath, 'AO_correction');
+fprintf('Saved %s\n', save_fpath);

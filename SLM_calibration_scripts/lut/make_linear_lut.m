@@ -21,7 +21,18 @@ lut_array(:,1) = 0:(n_vals-1);
 lut_array(:,2) = round(linspace(lut_min, lut_max, n_vals));
 
 
+if exist(fname_save, 'file')        % the default name is the 1920's LUT in use: ask before replacing it
+    old_lut = f_SLM_read_lut(fname_save);
+    if isequal(old_lut, lut_array)
+        fprintf('%s already holds this LUT: not rewritten\n', fname_save);
+        return
+    end
+    if ~strcmpi(input(sprintf('%s exists (a different LUT). Overwrite? [y]: ', fname_save), 's'), 'y')
+        error('Not saved: %s exists (change fname_save to write a new file)', fname_save);
+    end
+end
 f_SLM_write_lut(lut_array, fname_save)
+fprintf('Saved %s\n', fname_save);
 
 
 % data = load(path1);

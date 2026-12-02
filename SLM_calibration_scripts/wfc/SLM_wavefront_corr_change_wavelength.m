@@ -35,7 +35,20 @@ WFC_corr = angle(exp(1i * ((holo_corr)-pi)))+pi;
 
 WFC_corr_lut = uint8(WFC_corr/2/pi*256);
 
-imwrite(WFC_corr_lut,[ fdir, '\' WFC_out_fname]);
+WFC_out_fpath = [fdir, '\' WFC_out_fname];
+write_wfc = true;
+if exist(WFC_out_fpath, 'file')         % may be a WFC in use: ask before replacing it
+    if isequal(imread(WFC_out_fpath), WFC_corr_lut)
+        fprintf('%s already holds this WFC: not rewritten\n', WFC_out_fpath);
+        write_wfc = false;
+    elseif ~strcmpi(input(sprintf('%s exists (a different WFC). Overwrite? [y]: ', WFC_out_fpath), 's'), 'y')
+        error('Not saved: %s exists (change WFC_out_fname to write a new file)', WFC_out_fpath);
+    end
+end
+if write_wfc
+    imwrite(WFC_corr_lut, WFC_out_fpath);
+    fprintf('Saved %s\n', WFC_out_fpath);
+end
 
 figure(); imagesc(WFC1); title(sprintf('original WFC at %d', wavelength_in));
 figure(); imagesc(WFC2); title(sprintf('unwrapped WFC at %d', wavelength_in));

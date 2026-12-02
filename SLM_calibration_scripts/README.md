@@ -33,17 +33,12 @@ Scripts run outside the GUI: open a script, set the values at the top, and run i
 |---|---|
 | `SLM_wavefront_corr_change_wavelength.m` | Rescales a Meadowlark WFC image measured at one wavelength to another (unwrap + scale). |
 
-## zero_order/ — zero-order suppression
-| Script | Does |
-|---|---|
-| `SLM_zero_order_calibration.m` | Records the zero-order intensity vs blank level / weight per region (photodiode). |
-| `SLM_zero_order_fit.m` | Plots a zero-order run and marks the minimum per region. |
-
-## tools/ — rig checks and file maintenance
+## tools/ — rig checks
 | Script | Does |
 |---|---|
 | `SLM_rig_write_timing.m` | With the GUI running: times SLM writes and DAQ counter reads on the rig. |
-| `run_fix_mat_pointers.m` (+ `fix_mat_pointers.m`) | Re-saves `.mat` files that hold C library pointers so they load without warnings. |
 
 ## old/
 Superseded or one-off analyses, kept for reference; not maintained (2020–23 LUT tools for Meadowlark's software, offline Zernike / PSF analysis from before the GUI optimizer, scratch tests).
+Also the zero-order suppression calibration (`SLM_zero_order_calibration.m` + `SLM_zero_order_fit.m`, which measured the region's ZO supp phase / W): moved here 12-01; it does not run with the current code (see TODO).
+The `f_*.m` here are helpers only these old scripts use (moved from `calibration_functions/` 12-01); `f_get_PFS_deets` also needs `f_get_center` from `SLM_GUI_funcions\AO`.

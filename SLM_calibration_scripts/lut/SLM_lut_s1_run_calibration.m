@@ -63,7 +63,7 @@ ops.SLM_params_use = SLM_params;
 
 
 %% Parameters
-ops.use_TLDC = 0;           % Thorlabs camera: not working (see the check below); use the photodiode
+ops.use_TLDC = 0;           % Thorlabs DCx camera (SLM_GUI\libraries\TLDC_MEX + Thorlabs driver); analysis: s2 -> s23
 ops.use_photodiode = 1;
 photodiode_ai = 1;          % DAQ analog input of the photodiode (ai1); the device is ops.NI_DAQ_dvice (rig file)
 ops.plot_phase = 1;
@@ -89,11 +89,6 @@ save_pref = '1064_check_Fianium_maitai_corr2';
 %save_pref = '1064_slm5221_fianium';
 
 ops.NumRegions = ops.num_regions_m  * ops.num_regions_n;
-
-if ops.use_TLDC     % before the SLM starts, not after the run
-    error(['Camera (TLDC) mode does not work: f_TLDC_initialize needs ops.working_dir (no longer in ops) ' ...
-        'and the TLDC_MEX library. Use the photodiode (ops.use_photodiode = 1, ops.use_TLDC = 0).']);
-end
 
 %% add paths and create save name
 ops.time_stamp = sprintf('%s_%sh_%sm',datetime('now','Format','y_M_d'),datetime('now','Format','HH'),datetime('now','Format','mm'));    % datetime: mm = minutes, MM = month
@@ -215,7 +210,10 @@ if ops.sdkObj.SDK_created == 1 && strcmpi(cont1, 'y')
     end
     
     if ops.use_TLDC
-        calib_im_series = zeros(size(cam_out.cam_frame,1), size(cam_out.cam_frame,2), ops.NumGray*numel(regions_run), 'uint8');
+        % one region's frames in memory (~335 MB at full sensor); each region is written to the run file
+        % when done (all regions at once was 335 MB x regions, e.g. 21 GB for 64). s2 reads it region by region
+        cam_file = [ops.save_lut_dir '\TDLC_' ops.save_file_name];
+        reg_frames = zeros(size(cam_out.cam_frame,1), size(cam_out.cam_frame,2), ops.NumGray, 'uint8');
         cam_fig = figure;
         cam_im = imagesc(cam_out.cam_frame'); axis equal tight;
         %caxis([1 256]);
@@ -283,7 +281,7 @@ if ops.sdkObj.SDK_created == 1 && strcmpi(cont1, 'y')
                 pause(0.01); %let the SLM settle for 10 ms
                 TLDC_get_Cam_Im(cam_out.hdl_cam);
                 cam_im.CData = cam_out.cam_frame';
-                calib_im_series(:,:,idx1) = (cam_out.cam_frame);
+                reg_frames(:,:,Gray+1) = cam_out.cam_frame;
                 cam_fig.Children.Title.String = sprintf('Gray %d/%d; Region %d/%d', Gray+1,ops.NumGray,Region+1,ops.NumRegions);
                 pause(.02);
             end
@@ -293,6 +291,14 @@ if ops.sdkObj.SDK_created == 1 && strcmpi(cont1, 'y')
                 SLM_fig.Children(end).Title.String = sprintf('Gray %d/%d; Region %d/%d', Gray+1,ops.NumGray,Region+1,ops.NumRegions);
                 drawnow;
                 %figure; imagesc(reshape(SLM_image.Value, ops.width, ops.height)')
+            end
+        end
+        if ops.use_TLDC     % this region to the run file (frames (n_reg-1)*NumGray + 1..NumGray), buffer reused
+            if n_reg == 1
+                cam_mf = matfile(cam_file, 'Writable', true);       % new file = v7.3, partial writes
+                cam_mf.calib_im_series = reg_frames;
+            else
+                cam_mf.calib_im_series(:, :, (n_reg-1)*ops.NumGray + (1:ops.NumGray)) = reg_frames;
             end
         end
     end
@@ -315,7 +321,7 @@ if ops.sdkObj.SDK_created == 1 && strcmpi(cont1, 'y')
         end
     end
     if ops.use_TLDC
-        save([ops.save_lut_dir '\TDLC_' ops.save_file_name], 'region_gray', 'calib_im_series', 'ops', '-v7.3');   % was ops.save_path (undefined)
+        save(cam_file, 'region_gray', 'ops', '-append');     % calib_im_series is already in it, written per region
     end
     ops = ops_obj;                               % the objects again, to close the SLM below
 else

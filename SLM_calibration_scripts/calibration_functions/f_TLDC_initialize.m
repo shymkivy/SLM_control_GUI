@@ -1,7 +1,13 @@
-function [cam_out, cam_params] = f_TLDC_initialize(ops)
+function [cam_out, cam_params] = f_TLDC_initialize(~)    % ops not needed any more (callers still pass it)
 % Set up the camera
 
-cam_params.path_TLCAM_MEX = [ops.working_dir '\..\..\libraries\TLDC_MEX'];
+% the Thorlabs DCx MEX (repo some_libraries) next to the SLM_GUI repo: SLM_GUI\libraries\TLDC_MEX
+% (was [ops.working_dir '\..\..\libraries\TLDC_MEX']; ops.working_dir no longer exists)
+this_dir = fileparts(mfilename('fullpath'));                     % ...\SLM_GUI\SLM_GUI\SLM_calibration_scripts\calibration_functions
+cam_params.path_TLCAM_MEX = fullfile(fileparts(fileparts(fileparts(this_dir))), 'libraries', 'TLDC_MEX');
+if ~exist(fullfile(cam_params.path_TLCAM_MEX, 'TLDC_set_Cam_Open.mexw64'), 'file')
+    error('Thorlabs camera MEX not found in %s (repo some_libraries, cloned next to the SLM_GUI repo)', cam_params.path_TLCAM_MEX);
+end
 addpath(cam_params.path_TLCAM_MEX);
 
 % Camera parameters
