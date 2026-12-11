@@ -78,7 +78,7 @@ if strcmpi(cont1 , 'y')
         end
     end
 
-    pause(.5);
+    pause(1);           % hold the last pattern + marker 1 s, as every scan loop (12-09; was 0.5 s)
     if has_daq
         resetCounters(session);
         session.outputSingleScan(0);

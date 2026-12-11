@@ -25,9 +25,9 @@ end
 if ~isempty(coord)
     reg1 = f_sg_get_reg_deets(app, app.CurrentregionDropDown.Value);
     
-    %% generate holo (need to apply AO separately for each)
+    %% generate holo: the Upload hologram (12-09: Apply AO + Compensate z as on Upload; was always without AO)
     % XYZ calibration applied once, inside gen_SLM_phase, as on Upload (untransformed: turn Apply XYZ calibration off)
-    [SLM_phase, ~, ~, ~, ~] = f_sg_xyz_gen_SLM_phase(app, coord, reg1, 0, app.XYZpatalgotithmDropDown.Value);
+    [~, ~, SLM_phase, ~, ~] = f_sg_xyz_gen_SLM_phase(app, coord, reg1, app.ApplyAOcorrectionButton.Value, app.XYZpatalgotithmDropDown.Value);
     
 %     coord0.xyzp = [0 0 0];
 %     coord0.weight = 1;         
@@ -115,12 +115,20 @@ if ~isempty(coord)
         f_sg_view_hologram_phase(app, SLM_phase_full);
         title(sprintf('%s defocus %.1f um; %s', view_source, app.fftdefocusumEditField.Value, app.XYZpatalgotithmDropDown.Value), 'interpreter', 'none');
     elseif strcmpi(view_out, 'fft')
-        [im_amp, x_lab, y_lab] = f_sg_compute_holo_fft(reg1, SLM_phase, app.fftdefocusumEditField.Value, [], app.UsegaussianbeamampCheckBox.Value);
+        % sample aberration = minus the AO at the viewed depth (zeros without an AO file), as f_sg_view_current_image:
+        % with Apply AO on the AO in the hologram cancels it (clean points); off: the aberrated image
+        view_z = app.fftdefocusumEditField.Value;
+        AO_phase = f_sg_AO_get_z_corrections(app, reg1, view_z);
+        [im_amp, x_lab, y_lab] = f_sg_compute_holo_fft(reg1, SLM_phase, view_z, AO_phase, app.UsegaussianbeamampCheckBox.Value);
+        title_tag = '';
+        if any(AO_phase(:))
+            title_tag = '; sample aberration = -AO';
+        end
         if app.fftampsquaredCheckBox.Value
             im_amp = im_amp.^2;
         end
         f_sg_view_hologram_fft(app, im_amp, x_lab, y_lab);
-        title(sprintf('%s PSF at %.1f um; %s', view_source, app.fftdefocusumEditField.Value, app.XYZpatalgotithmDropDown.Value), 'interpreter', 'none');
+        title(sprintf('%s PSF at %.1f um%s; %s', view_source, view_z, title_tag, app.XYZpatalgotithmDropDown.Value), 'interpreter', 'none');
     end
 end
 

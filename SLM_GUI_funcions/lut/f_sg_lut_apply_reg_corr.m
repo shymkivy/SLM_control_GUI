@@ -6,8 +6,8 @@ if isfield(reg1, 'WFC_phase') && ~isempty(reg1.WFC_phase)
     SLM_phase = mod(SLM_phase + reg1.WFC_phase + pi, 2*pi) - pi;
 end
 
-% convert full phase to 256int
-temp_holo = uint8(((SLM_phase+pi)/(2*pi))*256);
+% convert full phase to 256int: 256 levels per 2pi, so +pi (= 256) wraps to 0 (was clipped to 255; 12-06)
+temp_holo = uint8(bitand(uint16(((SLM_phase+pi)/(2*pi))*256), 255));
 
 if ~isempty(reg1.lut_correction_data)
     

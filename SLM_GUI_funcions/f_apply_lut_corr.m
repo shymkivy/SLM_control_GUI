@@ -4,10 +4,11 @@ if ~exist('lut_corr_data', 'var')
     lut_corr_data = [];
 end
 
-if in_phase
-    SLM_phase = ((SLM_phase+pi)/(2*pi))*256;
+if in_phase      % 256 levels per 2pi: +pi (= 256) wraps to 0, as f_sg_lut_apply_reg_corr (12-06)
+    temp_holo1 = uint8(bitand(uint16(((SLM_phase+pi)/(2*pi))*256), 255));
+else
+    temp_holo1 = uint8(SLM_phase);
 end
-temp_holo1 = uint8(SLM_phase);
 
 if ~isempty(lut_corr_data)
     for n_corr = 1:size(lut_corr_data,1)

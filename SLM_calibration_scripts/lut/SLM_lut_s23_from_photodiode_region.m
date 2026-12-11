@@ -25,6 +25,8 @@ addpath(fullfile(fileparts(fileparts(mfilename('fullpath'))), 'calibration_funct
 
 %%
 params.two_photon = 0; % is intensity 2p? since 2pFl ~ I^2, will take sqrt
+params.subtract_dark = 0;   % 1: subtract the darkest reading (dark level) from all, so the brightness starts at 0;
+                            % changes nothing with two_photon = 0 (all steps normalise), matters before the 2p sqrt
 %params.smooth_win = 20;
 
 % if automatic fitting is not working well, use manual to select window for the fit
@@ -197,8 +199,8 @@ end
 %% first convert from intensity to amplitude sin(phi)
 % I ~ cos^2(phi/2); Fl = I^2 (two photon)
 
-if min(lut_all) < 0
-    lut_alln = lut_all - min(lut_all);
+if params.subtract_dark || min(lut_all(:)) < 0   % dark level off / a negative reading = an offset: one shift (12-02; was
+    lut_alln = lut_all - min(lut_all(:));   % min per gray level, only when every gray level had a negative)
 else
     lut_alln = lut_all;
 end
@@ -223,7 +225,7 @@ temp_lut_ns = temp_lut_n - out.residuals;
 
 [px_fo, phi_fo, mmm_ind] = f_lut_fit_gamma2(temp_lut_ns, params);
 
-phi_fo_int = phi_fo*255;
+phi_fo_int = phi_fo*256;    % table index k = phase 2*pi*k/256, as the upload (f_sg_lut_apply_reg_corr; was *255, 12-06)
 phi_fo_int2 = (0:255)';
 px_fo2 = interp1(phi_fo_int, px_fo, phi_fo_int2);
 
@@ -307,7 +309,7 @@ if num_regions_SLM > 1
         base1 = min(px_fo0);
         px_fo = min((px_fo0-base1)*pad_correction+base1,255);
         
-        phi_fo_int = phi_fo*255;
+        phi_fo_int = phi_fo*256;    % index k = phase 2*pi*k/256 (as above; was *255, 12-06)
         phi_fo_int2 = (0:255)';
         px_fo2 = interp1(phi_fo_int, px_fo, phi_fo_int2);
         
@@ -326,7 +328,7 @@ if num_regions_SLM > 1
         
         subreg_px(n_reg,:) = px_fo2;
         subreg_mmm_idx(n_reg,:) = mmm_idx;
-        subreg_mmm_idx_corr(n_reg,:) = full_region_mmm_idx_corr;
+        subreg_mmm_idx_corr(n_reg,:) = mmm_idx;     % this region's own 0/pi/2pi (12-02; was the global one for every region)
     end
     
     subreg_mmm_idx_3d = permute(reshape(subreg_mmm_idx, [regions_run_n, regions_run_m, 3]), [2 1 3]);
@@ -432,7 +434,10 @@ lut_corr.lut_corr = full_region_px_corr;
 lut_corr.SLMrm = 1;
 lut_corr.SLMrn = 1;
 lut_corr.gray = gray1;
-lut_corr.mmm_idx = full_region_mmm_idx_corr;
+lut_corr.mmm_idx = full_region_mmm_idx;          % 0 / pi / 2pi positions measured (index = gray + 1)
+if ~isempty(lut_corr_data)                        % with a prior: those positions through the prior (corrected gray
+    lut_corr.mmm_gray_corr = full_region_mmm_idx_corr;   % values; 12-02: was saved as mmm_idx)
+end
 lut_corr.fname_data = fname_data;
 lut_corr.fname_lut = slm_params.lut_fname;
 lut_corr.regions_run = regions_run;

@@ -73,6 +73,10 @@ if started && ~isempty(stop_reason)
     fprintf('Scan stopped: %s\n', stop_reason);
 end
 
+f_trig_off(sdk);        % trigger off before the hold (as Python; onCleanup does it again)
+if started
+    pause(1);           % hold the last pattern 1 s, as every scan loop (12-09)
+end
 if use_counter
     resetCounters(session);
 end

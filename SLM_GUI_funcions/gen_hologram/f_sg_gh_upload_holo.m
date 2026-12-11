@@ -1,4 +1,10 @@
 function f_sg_gh_upload_holo(app)
+% Upload Hologram (12-09): builds the selected sub-tab's pattern first (f_sg_gh_preview: the fields and region as
+% they are now; was the last Generate, maybe for another region / tab), then uploads the current region's part
+
+if ~f_sg_gh_preview(app)
+    return;
+end
 
 reg1 = f_sg_get_reg_deets(app, app.CurrentregionDropDown.Value);
 

@@ -45,10 +45,11 @@ while imaging
     end
     %stim_type = round(scan1(2)+1);
     if scan_frame > SLM_frame  % if new frame
+        t_eof = toc;            % the EOF seen, before the upload
         f_SLM_update(app.SLM_ops, holo_pointers{rem(scan_frame-1,num_planes)+1,stim_type});
         frame_start_times(scan_frame) = toc;
         if ~stim_start          % first new frame, whichever number: start the stim trace
-            stim_start = frame_start_times(scan_frame);
+            stim_start = t_eof; % at the EOF, as Python (12-09; was after this upload: + its 3-10 ms)
             if scan_frame > 2
                 fprintf('Custom stim: first EOF missed (counter 0->%d); stim trace started at frame %d\n', scan_frame-1, scan_frame);
             end

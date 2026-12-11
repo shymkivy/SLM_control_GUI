@@ -1,7 +1,8 @@
-function f_sg_gh_custom_phase_load(app)
+function ok = f_sg_gh_custom_phase_load(app)
 % loads a full-SLM phase image (uint8 0-255, or radians) into the Gen hologram preview
-% any problem: an alert and nothing is loaded (the previous preview stays)
+% any problem: an alert and nothing is loaded (the previous preview stays); ok = 0 (12-09: Upload stops then)
 
+ok = 0;
 [fpath, fname, ext] = fileparts(app.ImagepathEditField.Value);
 
 if strcmpi(ext, '.mat')
@@ -37,5 +38,6 @@ end
 
 app.SLM_phase_plot.CData = angle(holo_image)+pi; % in 0-2pi format
 app.SLM_gh_phase_preview = angle(holo_image); % complex format
+ok = 1;
 
 end
