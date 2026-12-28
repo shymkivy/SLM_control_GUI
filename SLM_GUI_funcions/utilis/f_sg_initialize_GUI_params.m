@@ -82,7 +82,24 @@ app.ScantypeDropDown.Tooltip = {'Per frame trigger (no counter): 1 trigger per p
     'All but Per frame trigger (no counter) need the DAQ counter + EOF cable; settings: AO_params in f_SLM_default_ops.m'};
 um_tip = ' (um, as the XYZ table: converted with the region''s XYZ calibration scale; no calibration = SLM units)';
 app.DiskradiusumEditField.Tooltip = ['Disk radius around each point when Make disks is on' um_tip];
-app.pointsizeumEditField.Tooltip = ['Radius around each point summed for the intensity estimate / weight optimization' um_tip];
+app.pointsizeumEditField.Tooltip = ['Radius around each point summed for the intensity estimate / weight optimization (Spot measure Disk only)' um_tip];
+if isprop(app, 'PWOptimizerDropDown')                       % items set here so the .mlapp needs no edits to change them
+    app.PWOptimizerDropDown.Items = {'Classic (MATLAB)', 'Phases + weights'};
+    app.PWOptimizerDropDown.Value = 'Classic (MATLAB)';
+    app.PWOptimizerDropDown.Tooltip = {'Point-weight optimizer used by Optimize W_est within / across pat.', ...
+        'Classic (MATLAB): the original, W only.', ...
+        'Phases + weights: GSW, then fmincon on each spot''s W and phase (theta column); evens out grids and lines. Needs the Optimization Toolbox.', ...
+        'See README > Point-weight optimizer.'};
+end
+if isprop(app, 'SpotMeasureDropDown')
+    app.SpotMeasureDropDown.Items = {'Disk', 'Centre field'};
+    app.SpotMeasureDropDown.Value = 'Disk';
+    app.SpotMeasureDropDown.Tooltip = {'How each spot''s light is measured: Estimate intensity (I_est) and Phases + weights (its reports too).', ...
+        'Disk (MATLAB): the simulated focal plane''s light within Point size of each target. The FFT samples a spot ~1 pixel wide, so the sum changes with where the spot falls between pixels (~6 % at a 3-pixel radius, 9-15 % at 1-2).', ...
+        'Centre field: the field at each target''s exact centre x its spot shape (Di Leonardo 2007): no point size, no pixel grid, faster. A spot with depth (or Zero outside on) is made by the pupil only; the flat light around it goes to the (blocked) zero order.', ...
+        'I_est = I^2 (2P) with Centre field: the 1P value squared x the spot''s int(I^2)/(int I)^2.', ...
+        'Classic (MATLAB) uses Disk only (refused on Centre field).'};
+end
 
 app.MinZnEditField.Value = AO_params.min_Zn;
 app.MaxZnEditField.Value = AO_params.max_Zn;
@@ -126,7 +143,13 @@ app.IgnoreallsphericalCheckBox.Value = AO_params.ignore_all_spherical;
 app.UIImagePhaseTable.ColumnName = app.GUI_ops.table_var_names;
 app.UIImagePhaseTable.ColumnEditable = true(1, numel(app.GUI_ops.table_var_names));
 app.UIImagePhaseTable.ColumnEditable(7) = 0;
-app.UIImagePhaseTable.ColumnWidth = {50, 68, 63, 63, 63, 63, 63, 63};
+app.UIImagePhaseTable.ColumnEditable(strcmp(app.GUI_ops.table_var_names, 'theta')) = 0;
+app.UIImagePhaseTable.ColumnWidth = {50, 68, 63, 63, 63, 63, 63, 63, 45};
+app.UIImagePhaseTable.Tooltip = sprintf(['XYZ targets: Pattern groups rows into one hologram; X / Y / Z in um; ' ...
+    'I_targ the wanted intensity; I_est the estimate; W_est the weight used by uploads and scans.\n' ...
+    'theta (read only): the spot''s phase set by Phases + weights (rad; only the differences between spots ' ...
+    'matter; 0 = none). Used by Superposition / random superposition uploads and scans; reset to 0 when the ' ...
+    'spot moves, I_targ is typed or W_est goes back to the rule (Update W_est, Classic optimizers).']);
 
 f_sg_pat_update(app, 1);
 app.PatternDropDownCtr.Items = [{'None'}, app.xyz_patterns.pat_name];

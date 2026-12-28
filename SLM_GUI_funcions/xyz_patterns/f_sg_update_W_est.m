@@ -11,6 +11,9 @@ else
 end
 
 tab_data.W_est = sqrt(I_targ1P);
+if ismember('theta', tab_data.Properties.VariableNames)
+    tab_data.theta(:) = 0;                                   % the rule: no optimized phases
+end
 
 app.UIImagePhaseTable.Data = tab_data;
 

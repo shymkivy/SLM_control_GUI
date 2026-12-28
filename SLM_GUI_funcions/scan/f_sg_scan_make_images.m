@@ -36,7 +36,16 @@ if ~strcmpi(pattern, 'none')
         else
             coord.I_targ1P = coord.I_targ;
         end
-        coord.W_est = sqrt(coord.I_targ1P);
+        if ismember('W_est', gr_subtable.Properties.VariableNames)      % the GUI's tables: the optimizers' W (12-13)
+            coord.W_est = f_sg_table_weights(gr_subtable.W_est, coord.I_targ1P, sprintf('Scan pattern %d', curr_gr));
+        else                                                            % a table with no W column: the rule
+            coord.W_est = sqrt(coord.I_targ1P);
+        end
+        if ismember('theta', gr_subtable.Properties.VariableNames)      % Phases + weights: each spot's phase
+            coord.theta = gr_subtable.theta;
+        elseif isfield(coord, 'theta')
+            coord = rmfield(coord, 'theta');                            % not the previous group's
+        end
 
         [~, ~, SLM_phase_corr, ~, ~, ao_ignored, n_beyond] = f_sg_xyz_gen_SLM_phase(app, coord, reg1, app.ApplyAOcorrectionButton.Value, app.XYZpatalgotithmDropDown.Value);
         n_ao_ignored = n_ao_ignored + ao_ignored;

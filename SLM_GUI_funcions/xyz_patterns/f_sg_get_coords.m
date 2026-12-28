@@ -59,6 +59,8 @@ else
             coord.idx = tab_data.Idx;
             coord.xyzp = [tab_data.X, tab_data.Y, tab_data.Z];
             coord.I_targ = tab_data.I_targ;
+            if ismember('W_est', tab_data.Properties.VariableNames); coord.W_tab = tab_data.W_est; end   % no W column: the rule
+            if ismember('theta', tab_data.Properties.VariableNames); coord.theta = tab_data.theta; end   % Phases + weights
             coord.pattern = tab_data.Pattern;
         else
             coord = [];
@@ -76,6 +78,8 @@ else
                 coord.idx = tab_data2.Idx;
                 coord.xyzp = [tab_data2.X, tab_data2.Y, tab_data2.Z];
                 coord.I_targ = tab_data2.I_targ;
+                if ismember('W_est', tab_data2.Properties.VariableNames); coord.W_tab = tab_data2.W_est; end
+                if ismember('theta', tab_data2.Properties.VariableNames); coord.theta = tab_data2.theta; end
                 coord.pattern = tab_data2.Pattern;
             else
                 coord = [];
@@ -88,12 +92,19 @@ else
         coord.I_targ = 1;
     end
     
-    if app.I_targI22PCheckBox.Value
-        coord.I_targ1P = sqrt(coord.I_targ);
-    else
-        coord.I_targ1P = coord.I_targ;
+    if ~isempty(coord)
+        if app.I_targI22PCheckBox.Value
+            coord.I_targ1P = sqrt(coord.I_targ);
+        else
+            coord.I_targ1P = coord.I_targ;
+        end
+        if isfield(coord, 'W_tab')          % table rows: their W_est (optimized / typed), 12-13
+            coord.W_est = f_sg_table_weights(coord.W_tab, coord.I_targ1P, 'XYZ table');
+            coord = rmfield(coord, 'W_tab');
+        else                                % 'zero', or a table with no W column
+            coord.W_est = sqrt(coord.I_targ1P);
+        end
     end
-    coord.W_est = sqrt(coord.I_targ1P);
 end
 
 

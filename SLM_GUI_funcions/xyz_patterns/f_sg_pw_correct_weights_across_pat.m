@@ -4,6 +4,11 @@ function f_sg_pw_correct_weights_across_pat(app)
 
 bd_idx = 999;
 
+if f_sg_pwo_selected(app)
+    f_sg_pwo_table(app, 'across');   % the new optimizer (pw_optimizer/); Classic below untouched
+    return
+end
+
 tab_data_full = app.UIImagePhaseTable.Data;
 
 f_sg_pw_correct_weights_within_pat(app, unique(tab_data_full.Pattern))
@@ -79,6 +84,9 @@ for n_pat = 1:num_pat
     
     tab_pat.W_est = w_out.w_final;
     tab_pat.I_est = w_out.I_final;
+    if ismember('theta', tab_pat.Properties.VariableNames)
+        tab_pat.theta(:) = 0;                                % Classic optimizes W only: an older theta would not fit
+    end
     
     pat_bd_idx = tab_data_bd.Pattern == curr_pat;
     if ~sum(pat_bd_idx)

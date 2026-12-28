@@ -1,6 +1,7 @@
 function f_sg_initialize_xyz_table(app)
 
-Varnames = {'Idx', 'Pattern', 'X', 'Y', 'Z', 'I_targ', 'I_est', 'W_est'};
+% theta: each spot's phase from Phases + weights (rad, 0 = none), read only; last, so column positions 1-8 stay
+Varnames = {'Idx', 'Pattern', 'X', 'Y', 'Z', 'I_targ', 'I_est', 'W_est', 'theta'};
 app.GUI_ops.table_var_names = Varnames;
 xyz_patterns(1).pat_name = 'Multiplane';
 tab_data = f_sg_initialize_tabxyz(app, 0);

@@ -8,6 +8,7 @@ end
 
 reg1 = f_sg_get_reg_deets(app, app.CurrentregionDropDown.Value);
 reg1 = f_sg_get_reg_extra_deets(reg1);
+measure = f_sg_spot_measure(app);
 
 %coord_zero.xyzp = [0 0 0];
 %coord_zero.weight = 0;
@@ -39,6 +40,9 @@ for n_pat = 1:num_pat
         coord.I_targ1P = coord.I_targ;
     end
     coord.W_est = tab_data_pat.W_est;
+    if ismember('theta', tab_data_pat.Properties.VariableNames)
+        coord.theta = tab_data_pat.theta;                    % the hologram as uploaded (f_sg_get_coords)
+    end
 
     coord_corr = f_sg_coord_correct(reg1, coord);
     
@@ -48,9 +52,15 @@ for n_pat = 1:num_pat
         SLM_phase(~reg1.holo_mask) = 0;
     end
     
+    if strcmp(measure, 'field')                              % Centre field: no point size, no FFT (f_sg_pwo_model)
+        m = f_sg_pwo_model(reg1, coord_corr.xyzp, f_sg_get_beam_amp(reg1, app.UsegaussianbeamampCheckBox.Value), ...
+                           0, reg1.zero_outside_phase_diameter, 'field');
+        intens_sim = f_sg_pwo_spot_light(m, SLM_phase, app.I_estI22PCheckBox.Value);
+    else
     data_w = f_sg_simulate_intensity(reg1, SLM_phase, coord_corr, f_sg_um_to_slm_units(reg1, app.pointsizeumEditField.Value), app.UsegaussianbeamampCheckBox.Value, app.I_estI22PCheckBox.Value, app.PlotestimationCheckBox.Value);
-    
+
     intens_sim = data_w.pt_mags;%/data_w_zero.pt_mags;
+    end
     intens_corr = f_sg_apply_xy_power_corr(reg1.pw_corr_data, coord.xyzp(:,1:2));
     
     tab_data_pat.I_est = intens_sim.*intens_corr;

@@ -13,6 +13,12 @@ n_beyond = sum(any(abs(coord_corr_zcomp.xyzp(:,1:2)) > reg1.phase_diameter/4, 2)
 % (f_sg_zero_outside_pupil) whatever the region box: per target before the sum (superposition), or the whole
 % pattern when the method optimises all targets together. x/y-only targets keep their grating outside.
 has_depth = abs(coord_corr_zcomp.xyzp(:,3)) > 1e-9;
+% theta (Phases + weights, the table's column): used by Superposition and replaces random_superposition's random
+% phases (as Python); the joint methods set their own phases, so it is ignored there (said)
+has_theta = isfield(coord, 'theta') && any(coord.theta(:) ~= 0);
+if has_theta && ~any(strcmpi(method, {'Superposition', 'random_superposition'}))
+    fprintf('XYZ method %s sets its own phases: the table''s theta (Phases + weights) is not used\n', method);
+end
 
 if ~exist('phase_synthesis_disk_method', 'var')
     phase_synthesis_disk_method = 'global_GS_WallerLab';%  FFT, random_superposition_WallerLab, global_GS_WallerLab, NOVO_CGH_VarI_WallerLab, NOVO_CGH_VarIEuclid_WallerLab, NOVO_CGH_2PEuclid_WallerLab
@@ -46,7 +52,10 @@ if strcmpi(method, 'Superposition') || strcmpi(method, 'random_superposition')
     % |weights| unchanged, only the targets' relative phases (spreads the uneven spots / ghosts of the all-in-phase sum)
     W = coord.W_est(:);
     W_corr = coord_corr.W_est(:);
-    if strcmpi(method, 'random_superposition')
+    if has_theta                                                 % Phases + weights: each spot's own phase
+        W = W.*exp(1i*coord.theta(:));
+        W_corr = W_corr.*exp(1i*coord.theta(:));
+    elseif strcmpi(method, 'random_superposition')
         if ~isfield(app.SLM_ops, 'random_superposition_seed')
             error('random_superposition: ops.random_superposition_seed missing (set it in f_SLM_default_ops.m)');
         end

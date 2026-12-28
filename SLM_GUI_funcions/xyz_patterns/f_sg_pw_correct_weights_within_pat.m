@@ -13,6 +13,10 @@ if ~exist('all_pat', 'var')
         all_pat = [];
     end
 end
+if f_sg_pwo_selected(app)
+    f_sg_pwo_table(app, 'within', all_pat);   % the new optimizer (pw_optimizer/); Classic below untouched
+    return
+end
 num_pat = numel(all_pat);
 
 wb = f_waitbar_initialize(app, 'Correcting weights across pat...');
@@ -60,6 +64,9 @@ for n_pat = 1:num_pat
 
     tab_pat.W_est = w_out.w_final;
     tab_pat.I_est = w_out.I_final.*power_corr;
+    if ismember('theta', tab_pat.Properties.VariableNames)
+        tab_pat.theta(:) = 0;                                % Classic optimizes W only: an older theta would not fit
+    end
     
     tab_data(tab_data.Pattern == all_pat(n_pat),:) = tab_pat;
     f_waitbar_update(wb, n_pat/num_pat, 'Correcting weights within pat...');
