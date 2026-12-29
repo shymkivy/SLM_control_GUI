@@ -38,6 +38,7 @@ f_sg_load_load_regobj_params(app);
 
 %% copy patterns
 f_sg_initialize_xyz_table(app);
+f_sg_ops_snapshot(app);                                      % what the ops files define: the saved state only adds
 
 %%
 app.PWsmoothstdEditField.Value = app.SLM_ops.pw_calibration.smooth_std;

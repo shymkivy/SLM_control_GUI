@@ -20,5 +20,9 @@ f_sg_set_slm_field(app, 'regions_use', regions_use(~strcmpi(regions_use, reg_nam
 f_sg_load_region_list(app);
 f_sg_reg_update(app);
 fprintf('Region ''%s'' removed from %s (Add region with this name restores it)\n', reg_name, app.SLM_ops.SLM_type);
+if ismember(lower(reg_name), app.SLM_ops.ops_keys.region)
+    fprintf('Delete region: ''%s'' is defined in the ops files: it comes back at the next start (change f_SLM_local_ops.m to drop it)\n', reg_name);
+end
+f_sg_state_autosave(app);
 
 end

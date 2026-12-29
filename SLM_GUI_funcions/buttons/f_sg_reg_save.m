@@ -32,5 +32,11 @@ f_sg_mark_edited(app, 'region_params', {reg_params.SLM_name, reg_params.obj_name
 reg_params_idx = f_sg_get_reg_params_idx(app, current_reg_name);
 f_sg_reg_load_corrections(app, reg_params_idx);
 f_sg_reg_update(app);
+key = lower(strjoin({reg_params.SLM_name, reg_params.obj_name, reg_params.reg_name}, '|'));
+if ismember(lower(reg_list.reg_name), app.SLM_ops.ops_keys.region) || ismember(key, app.SLM_ops.ops_keys.region_params)
+    fprintf('Save region: ''%s'' is defined in the ops files: this change lasts until the GUI closes (change f_SLM_local_ops.m to keep it)\n', ...
+            reg_list.reg_name);
+end
+f_sg_state_autosave(app);
 
 end

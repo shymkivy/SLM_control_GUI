@@ -33,5 +33,6 @@ end
 
 f_sg_reg_load_corrections(app, f_sg_get_reg_params_idx(app, region1.reg_name));
 f_sg_reg_update(app);
+f_sg_state_autosave(app);
 
 end

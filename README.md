@@ -15,6 +15,13 @@ req: image processing toolbox; optimization toolbox (fmincon) only for the "Phas
 4. Modify the "f_SLM_default_ops.m" file with the SLM parameters and calibration inputs to be used
 5. The first time the GUI is run, it will create a SLM Calibration directory, with "Lut_calibration" subdirectory, into which you can place the lut files for your SLM
 
+# Settings and what the GUI keeps
+
+- `f_SLM_default_ops.m` (repo defaults) and `f_SLM_local_ops.m` (this rig, git-ignored) are loaded at every start. The GUI never changes them.
+- `SLM_GUI_saved_state.mat` (GUI folder) keeps only what you **add** in the GUI, on top of them (12-29, as the Python GUI): pattern groups, regions added in the region editor (and the SLMs using them), region params for SLM / objective / region combinations the ops files don't have, and the dropdown choices. It is written automatically after Add / Save / Delete group, the pattern editor's Save groups, Add / Save / Delete region, and on close; and loaded at startup. No buttons.
+- Changes to entries the ops files define (their regions, region params, pattern groups, the LUT / WFC choices) last until the GUI closes; the GUI says so. To keep one, change `f_SLM_local_ops.m`, or save a group / region under a new name. An entry in the file named like an ops one is not loaded (the ops files win; listed at startup).
+- If the startup load fails, the error is shown and nothing is saved during that session (so the file is not overwritten).
+
 # Calibrations to do:
 1. Align the laser polarization to SLM
 2. LUT calibration, global plus global/regional correction if using different wavelengths simultaneously

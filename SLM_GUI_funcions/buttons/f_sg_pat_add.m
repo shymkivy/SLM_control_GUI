@@ -23,6 +23,7 @@ if ~sum(idx1)
     app.PatterngroupDropDown.Value = pat1.pat_name;
     app.PatternDropDownCtr.Items = [{'None'}, app.xyz_patterns.pat_name];
     app.PatternDropDownAI.Items = [{'None'}, app.xyz_patterns.pat_name];
+    f_sg_state_autosave(app);
 else
     disp('Pattern add failed, make a unique name');
 end

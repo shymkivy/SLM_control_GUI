@@ -46,11 +46,6 @@ if app.SLM_ops.sdkObj.SDK_created
     app.ActivateSLMLamp.Color = [0.00,1.00,0.00];
 end
 f_sg_initialize_GUI_params(app);
-app.SavestateButton.Tooltip = ['Save what you changed in the GUI (region params and geometries, the SLMs'' LUT / WFC / ' ...
-    'regions used, pattern groups, dropdown choices) to SLM_GUI_saved_state.mat in the GUI folder. Settings files: ' ...
-    'f_SLM_default_ops.m (repo defaults), f_SLM_local_ops.m (this rig)'];
-app.LoadstateButton.Tooltip = ['Load SLM_GUI_saved_state.mat: merges the saved GUI changes into the current settings ' ...
-    '(entries not in the file are kept). An old SLM_GUI_local_ops.mat is renamed to it the first time'];
 app.modestofitEditField.Tooltip = ['Modes to fit vs depth, as OSA Zernike numbers from 0 (as the Plot fit legend; ' ...
     '3 = (2,-2) astigmatism, 4 = defocus, 12 = spherical), e.g. 3 5 7, 3:10 or 3:2:11. Only these get a fitted ' ...
     'weight. Empty = all measured modes. AO files store index = number + 1'];
@@ -64,6 +59,15 @@ app.AcceptanceminthreshEditField.Tooltip = ['Sequential: keep a mode''s fix only
     'drop, 0.01 keeps only gains of 1% or more; -Inf keeps every fix (as before). A rejected fix is taken off ' ...
     '(good_correction 0, change in ao_data.verify_change); the step size and the layer check are unchanged'];
 
-%f_sg_state_load(app);
+% the saved state (GUI additions on top of the ops files): loaded here, written automatically after additions
+% (f_sg_state_autosave); a failed load is said and blocks the saves that would overwrite the file (12-29)
+try
+    f_sg_state_load(app);
+    app.SLM_ops.state_ready = true;                          % auto-saves from here on
+catch err
+    app.SLM_ops.state_ready = false;
+    fprintf(2, 'Saved state: not loaded: %s\nAdditions made in this session will NOT be saved (fix or move %s and restart)\n', ...
+        err.message, f_sg_saved_state_file(app.SLM_ops.GUI_dir));
+end
 
 end

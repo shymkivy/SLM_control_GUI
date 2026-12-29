@@ -1,111 +1,137 @@
 function f_sg_state_load(app)
-% Load state = layer 3 of the config (MATLAB_CONFIG_LAYERS_PLAN.md): the saved GUI changes are merged into
-% the store by key (every SLM; entries not in the file are kept), then the SLM in use is refreshed.
-% Older files (no format field: one SLM's regions + params, a full snapshot) merge the same way.
-% Pattern groups and dropdowns as before.
-
-fname = f_sg_saved_state_file(app.SLM_ops.GUI_dir);      % where f_sg_state_save writes; an old SLM_GUI_local_ops.mat is copied to it once
-
+% Load the saved state (f_sg_state_save) on top of the ops files, adding only (12-29, master; as the Python GUI):
+% regions, region params, the regions each SLM uses and pattern groups the ops files don't have. An entry named like
+% an ops one is not loaded (the ops files win; listed). Older files (format 2: edited entries, the SLMs' LUT / WFC /
+% regions_use) load the same way: their edits to ops entries and their LUT / WFC choices are skipped (said), regions
+% they added are kept. Runs at startup (f_sg_gui_startup); no file: nothing (said).
+fname = f_sg_saved_state_file(app.SLM_ops.GUI_dir);
 if ~exist(fname, 'file')
-    fprintf('Load state: no %s (Save state writes it)\n', fname);
+    fprintf('Saved state: no %s yet (written when you add a group / region)\n', fname);
     return
 end
-
-load_data = load(fname, 'saved_data');
-load_data = load_data.saved_data;
+if ~isfield(app.SLM_ops, 'ops_keys')
+    error('Saved state: no ops snapshot (f_sg_ops_snapshot runs at startup): not loaded');
+end
+s = load(fname, 'saved_data');
+s = s.saved_data;
+k = app.SLM_ops.ops_keys;
 t = f_sg_default_templates();
+skipped = {};
 
-%% merge into the store; loaded entries count as GUI changes (saved again by the next Save state)
-n_slm = 0; n_reg = 0; n_rp = 0;      % parts missing from the file are skipped (no direct field reads below)
-if isfield(load_data, 'SLM_params') && ~isempty(load_data.SLM_params)
-    app.SLM_ops.SLM_params = f_sg_merge_entries(app.SLM_ops.SLM_params, load_data.SLM_params, t.keys.SLM, t.SLM);
-    for k = 1:numel(load_data.SLM_params); f_sg_mark_edited(app, 'SLM', load_data.SLM_params(k).SLM_name); end
-    n_slm = numel(load_data.SLM_params);
-end
-if isfield(load_data, 'region_list') && ~isempty(load_data.region_list)
-    app.SLM_ops.region_list = f_sg_merge_entries(app.SLM_ops.region_list, load_data.region_list, t.keys.region, t.region);
-    for k = 1:numel(load_data.region_list); f_sg_mark_edited(app, 'region', load_data.region_list(k).reg_name); end
-    n_reg = numel(load_data.region_list);
-end
-if isfield(load_data, 'region_obj_params') && ~isempty(load_data.region_obj_params)
-    lp = load_data.region_obj_params;
-    app.region_obj_params = f_sg_merge_entries(app.region_obj_params, lp, t.keys.region_params, t.region_params);
-    for k = 1:numel(lp); f_sg_mark_edited(app, 'region_params', {lp(k).SLM_name, lp(k).obj_name, lp(k).reg_name}); end
-    n_rp = numel(lp);
-end
-fprintf('Load state: merged %d SLM, %d region, %d region-params entries from %s\n', n_slm, n_reg, n_rp, fname);
-
-%% SLM in use: its (maybe changed) store entry, region view; a changed LUT is loaded as the LUT dropdown does
-cur = app.SLM_ops.SLM_params(strcmpi({app.SLM_ops.SLM_params.SLM_name}, app.SLM_ops.SLM_type));
-lut_changed = ~strcmpi(cur.lut_fname, app.SLM_ops.SLM_params_use.lut_fname);
-app.SLM_ops.SLM_params_use = cur;
-f_sg_load_region_list(app);
-if lut_changed
-    f_sg_lut_load_list(app);
-    f_sg_set_lut(app);
-    f_sg_lut_update_list(app);
-end
-
-%%
-if isfield(load_data, 'xyz_patterns') && ~isempty(load_data.xyz_patterns)
-    temp_xyz = load_data.xyz_patterns;
-else
-    disp('Load state: file has no pattern groups, kept the current ones');
-    temp_xyz = app.xyz_patterns;
-end
-for n_pat = 1:numel(temp_xyz)
-    tab_load = temp_xyz(n_pat).xyz_pts;
-    num_rows = numel(tab_load.X);
-    table_data = f_sg_initialize_tabxyz(app, num_rows);
-    for n_varn = 1:numel(app.GUI_ops.table_var_names)
-        temp_name = app.GUI_ops.table_var_names{n_varn};
-        if sum(strcmpi(tab_load.Properties.VariableNames,temp_name))
-            table_data.(temp_name) = tab_load.(temp_name);
+%% regions (geometry) and region params: added unless the ops files have them
+n_reg = 0; n_rp = 0;
+if isfield(s, 'region_list') && ~isempty(s.region_list)
+    for e = s.region_list(:)'
+        if ismember(lower(e.reg_name), k.region)
+            skipped{end + 1} = ['region ' e.reg_name]; %#ok<AGROW>
+        else
+            app.SLM_ops.region_list = f_sg_merge_entries(app.SLM_ops.region_list, e, t.keys.region, t.region);
+            n_reg = n_reg + 1;
         end
     end
-    temp_xyz(n_pat).xyz_pts = table_data;
 end
-app.xyz_patterns = temp_xyz;
+if isfield(s, 'region_obj_params') && ~isempty(s.region_obj_params)
+    for e = s.region_obj_params(:)'
+        key = strjoin({e.SLM_name, e.obj_name, e.reg_name}, '|');
+        if ismember(lower(key), k.region_params)
+            skipped{end + 1} = ['region params ' key]; %#ok<AGROW>
+        else
+            app.region_obj_params = f_sg_merge_entries(app.region_obj_params, e, t.keys.region_params, t.region_params);
+            n_rp = n_rp + 1;
+        end
+    end
+end
 
-%%
+%% the regions each SLM uses: GUI-added ones appended (format 3: regions_added; format 2: from its SLM_params)
+added = struct('SLM_name', {}, 'reg_names', {});
+if isfield(s, 'regions_added')
+    added = s.regions_added;
+elseif isfield(s, 'SLM_params') && ~isempty(s.SLM_params)
+    for e = s.SLM_params(:)'
+        ru = e.regions_use;
+        if ~isempty(ru)
+            added(end + 1) = struct('SLM_name', e.SLM_name, 'reg_names', {ru(~ismember(lower(ru), k.region))}); %#ok<AGROW>
+        end
+    end
+    fprintf('Saved state (older file): its LUT / WFC / regions-used choices are not loaded (the ops files win)\n');
+end
+store_names = lower({app.SLM_ops.region_list.reg_name});
+for e = added(:)'
+    j = find(strcmpi({app.SLM_ops.SLM_params.SLM_name}, e.SLM_name), 1);
+    if isempty(j) || isempty(app.SLM_ops.SLM_params(j).regions_use)
+        continue                                             % unknown SLM, or it uses every region already
+    end
+    ru = app.SLM_ops.SLM_params(j).regions_use;
+    new = e.reg_names(~ismember(lower(e.reg_names), lower(ru)) & ismember(lower(e.reg_names), store_names));
+    app.SLM_ops.SLM_params(j).regions_use = [ru(:)', new(:)'];
+end
+
+%% pattern groups: added unless the ops files have one of that name
+n_pat = 0;
+if isfield(s, 'xyz_patterns') && ~isempty(s.xyz_patterns)
+    for p = s.xyz_patterns(:)'
+        if ismember(lower(p.pat_name), k.pattern)
+            skipped{end + 1} = ['pattern group ' p.pat_name]; %#ok<AGROW>
+            continue
+        end
+        if any(strcmpi(p.pat_name, {app.xyz_patterns.pat_name}))
+            continue
+        end
+        p.xyz_pts = table_columns(app, p.xyz_pts);
+        app.xyz_patterns = join_structs(app.xyz_patterns, p);
+        n_pat = n_pat + 1;
+    end
+end
+fprintf('Saved state loaded (GUI additions): %d region(s), %d region-params entr(ies), %d pattern group(s) from %s\n', ...
+        n_reg, n_rp, n_pat, fname);
+if ~isempty(skipped)
+    fprintf('Saved state: in the ops files, so not loaded (the ops files win; change f_SLM_local_ops.m to change them): %s\n', ...
+            strjoin(skipped, ', '));
+end
+
+%% the SLM in use (its regions_use may have grown), region view, calibrations, dropdowns
+app.SLM_ops.SLM_params_use = app.SLM_ops.SLM_params(strcmpi({app.SLM_ops.SLM_params.SLM_name}, app.SLM_ops.SLM_type));
+f_sg_load_region_list(app);
 f_sg_load_calibration(app)
-
-% lists first: a dropdown Value must be one of its Items
 reg_names = {app.region_list.reg_name};
 app.SelectRegionDropDown.Items = reg_names;
 app.CurrentregionDropDown.Items = reg_names;
 dd = struct();
-if isfield(load_data, 'dd'); dd = load_data.dd; end
-if isfield(dd, 'SelectRegionDropDown')
-    sel_reg = dd.SelectRegionDropDown;
-else
-    sel_reg = app.SelectRegionDropDown.Value;
-    disp('Load state: file has no saved region selection, kept the current one');
+if isfield(s, 'dd'); dd = s.dd; end
+if isfield(dd, 'SelectRegionDropDown') && any(strcmpi(dd.SelectRegionDropDown, reg_names))
+    app.SelectRegionDropDown.Value = dd.SelectRegionDropDown;
 end
-if ~any(strcmpi(sel_reg, reg_names))
-    fprintf('Load state: saved region ''%s'' not used on %s, selected ''%s''\n', sel_reg, app.SLMtypeDropDown.Value, reg_names{1});
-    sel_reg = reg_names{1};
-end
-app.SelectRegionDropDown.Value = sel_reg;
-
 app.PatterngroupDropDown.Items = {app.xyz_patterns.pat_name};
 app.PatternDropDownCtr.Items = [{'None'}, app.xyz_patterns.pat_name];
 app.PatternDropDownAI.Items = [{'None'}, app.xyz_patterns.pat_name];
+pat_idx = 1;
 if isfield(dd, 'PatterngroupDropDown')
-    sel_pat = dd.PatterngroupDropDown;
-else
-    sel_pat = app.PatterngroupDropDown.Value;
-    disp('Load state: file has no saved pattern group selection, kept the current one');
+    j = find(strcmpi(dd.PatterngroupDropDown, {app.xyz_patterns.pat_name}), 1);
+    if ~isempty(j); pat_idx = j; end
 end
-pat_idx = find(strcmpi(sel_pat, {app.xyz_patterns.pat_name}), 1);
-if isempty(pat_idx)
-    fprintf('Load state: saved pattern group ''%s'' not in the file, selected ''%s''\n', sel_pat, app.xyz_patterns(1).pat_name);
-    pat_idx = 1;
-end
-
 f_sg_reg_update(app);
 f_sg_pat_update(app, pat_idx);       % sets Current region; skips groups for regions this SLM doesn't use
-
 f_sg_update_all_corrections(app);
+end
 
+function tab = table_columns(app, tab_load)
+% a saved group's table with the current columns (missing ones at their defaults)
+tab = f_sg_initialize_tabxyz(app, numel(tab_load.X));
+for n = 1:numel(app.GUI_ops.table_var_names)
+    name = app.GUI_ops.table_var_names{n};
+    if any(strcmpi(tab_load.Properties.VariableNames, name))
+        tab.(name) = tab_load.(name);
+    end
+end
+end
+
+function a = join_structs(a, b)
+% struct arrays only concatenate with the same fields: each gets the other's missing ones, empty
+for f = setdiff(fieldnames(b), fieldnames(a))'
+    [a.(f{1})] = deal([]);
+end
+for f = setdiff(fieldnames(a), fieldnames(b))'
+    b.(f{1}) = [];
+end
+a = [a, orderfields(b, a)];
 end

@@ -18,6 +18,10 @@ if sum(idx1)
     
     app.PatternDropDownCtr.Items = [{'None'}, app.xyz_patterns.pat_name];
     app.PatternDropDownAI.Items = [{'None'}, app.xyz_patterns.pat_name];
+    if isfield(app.SLM_ops, 'state_ready') && ismember(lower(new_name), app.SLM_ops.ops_keys.pattern)   % yours, not startup's
+        fprintf('Save group: ''%s'' is defined in the ops files: this change lasts until the GUI closes (save it under a new name, or change f_SLM_local_ops.m, to keep it)\n', new_name);
+    end
+    f_sg_state_autosave(app);
 else
     disp('Pattern save failed')
 end
