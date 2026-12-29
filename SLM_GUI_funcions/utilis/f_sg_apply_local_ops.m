@@ -1,7 +1,7 @@
 function ops = f_sg_apply_local_ops(ops)
 % Rig-only settings (C9, 12-01): <GUI_dir>\f_SLM_local_ops.m (git-ignored; template: examples\f_SLM_local_ops_example.m),
 % applied at the end of f_SLM_default_ops, so the GUI and the calibration scripts all get it. Order of the config:
-% f_SLM_default_ops (repo) -> f_SLM_local_ops.m (this rig) -> saved state (Load state) -> live GUI edits.
+% f_SLM_default_ops (repo) -> f_SLM_local_ops.m (this rig) -> saved state (GUI additions only, loaded at start) -> live GUI edits.
 % No file = the repo defaults. A new top-level field (a typo) stops with an error. The folders derived from
 % calibration_dir / save_dir follow a changed base unless the rig file sets them too. The changes are printed.
 

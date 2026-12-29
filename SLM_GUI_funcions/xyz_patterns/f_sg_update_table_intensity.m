@@ -18,6 +18,7 @@ int_all = cell(numel(curr_pat_all),1);
 
 num_pat = numel(curr_pat_all);
 
+not_rule = [];                                               % Incoherent on optimized / typed W: said once below
 wb = f_waitbar_initialize(app, 'Updating power...');
 for n_pat = 1:num_pat
     curr_pat = curr_pat_all(n_pat);
@@ -52,7 +53,19 @@ for n_pat = 1:num_pat
     end
 
     if strcmp(meas_pat, 'incoherent')                        % a formula: no hologram, instant (W^2 shares)
-        intens_sim = f_sg_incoherent_light(reg1, coord_corr.xyzp, coord.W_est .^ 2, ...
+        % W off the rule and not the Incoherent optimizer's (W^2 ~ I_targ1P / (aperture x PW)): an optimizer's or typed
+        tg = ~f_sg_is_dump(tab_data_pat, reg1);
+        rule = sqrt(coord.I_targ1P);
+        if any(abs(coord.W_est(tg) - rule(tg)) > 1e-9 * max(1, rule(tg)))
+            ap = f_sg_incoherent_aperture(reg1, coord_corr.xyzp, ...
+                f_sg_get_beam_amp(reg1, app.UsegaussianbeamampCheckBox.Value), reg1.zero_outside_phase_diameter);
+            r = coord.W_est(tg) .^ 2 ./ (coord.I_targ1P(tg) ./ (ap(tg) .* f_sg_pw_factor(reg1, coord.xyzp(tg, :), ...
+                false(sum(tg), 1), false)));
+            if ~(all(isfinite(r)) && max(r) - min(r) <= 1e-6 * max(r))
+                not_rule(end + 1) = curr_pat; %#ok<AGROW>
+            end
+        end
+        intens_sim =f_sg_incoherent_light(reg1, coord_corr.xyzp, coord.W_est .^ 2, ...
             f_sg_get_beam_amp(reg1, app.UsegaussianbeamampCheckBox.Value), reg1.zero_outside_phase_diameter, ...
             app.I_estI22PCheckBox.Value);
     else
@@ -83,6 +96,10 @@ for n_pat = 1:num_pat
     f_waitbar_update(wb, n_pat/num_pat, 'Updating power...');
 end
 f_waitbar_close(wb);
+if ~isempty(not_rule)
+    fprintf(['Estimate (Incoherent): pattern(s) %s have optimized or typed W: Incoherent ignores interference, which ' ...
+             'an optimizer''s W compensate; judge them with Disk or Centre field\n'], strjoin(string(not_rule), ', '));
+end
 
 app.UIImagePhaseTable.Data = tab_data;
 

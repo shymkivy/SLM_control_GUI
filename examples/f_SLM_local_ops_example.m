@@ -8,7 +8,7 @@ function ops = f_SLM_local_ops(ops)
 % Keep only what differs on this rig; everything else keeps f_SLM_default_ops.m (and its future changes).
 %
 % Applied at the end of f_SLM_default_ops (f_sg_apply_local_ops), so the GUI and the calibration scripts all
-% use it. Order: f_SLM_default_ops (repo) -> this file (rig) -> saved state (Load state) -> live GUI edits.
+% use it. Order: f_SLM_default_ops (repo) -> this file (rig) -> saved state (GUI additions only, loaded at start) -> live GUI edits.
 % At startup the changes are printed ("Local ops (...): ..."). A typo stops with an error, never ignored.
 %
 % Written like f_SLM_default_ops:

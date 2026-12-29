@@ -35,8 +35,27 @@ app.PatterngroupDropDown.UserData = pat1.pat_name;      % the group shown
 app.GroupnameEditField.Value = pat1.pat_name;
 app.CurrentregionDropDown.Items = {app.region_list.reg_name};
 app.CurrentregionDropDown.Value = pat1.SLM_region;
-app.UIImagePhaseTable.Data = pat1.xyz_pts;
+app.UIImagePhaseTable.Data = dump_targets(app, pat1);
 f_sg_auto_estimate(app);                                     % Auto (Estimate): I_est for the group shown
 
 
+end
+
+function tab = dump_targets(app, pat1)
+% the group's beam-dump rows show I_targ = the light they take (W^2, W^4 with the I_targ 2P box; 12-29, F4): groups
+% saved before kept 0 / 1 there. The shown table only (the group changes at Save group). A region without params
+% for this SLM / objective: shown as saved (uploads say what is missing).
+tab = pat1.xyz_pts;
+if isempty(tab) || ~all(ismember({'Idx', 'W_est', 'I_targ'}, tab.Properties.VariableNames))
+    return
+end
+try
+    reg1 = f_sg_get_reg_deets(app, pat1.SLM_region);
+catch
+    return
+end
+is_2p = app.I_targI22PCheckBox.Value;
+is_2p = ~isempty(is_2p) && logical(is_2p);
+d = f_sg_is_dump(tab, reg1);
+tab.I_targ(d) = tab.W_est(d) .^ (2 * (1 + is_2p));
 end

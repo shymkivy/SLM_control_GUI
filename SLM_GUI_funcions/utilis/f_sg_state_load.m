@@ -56,6 +56,7 @@ elseif isfield(s, 'SLM_params') && ~isempty(s.SLM_params)
     fprintf('Saved state (older file): its LUT / WFC / regions-used choices are not loaded (the ops files win)\n');
 end
 store_names = lower({app.SLM_ops.region_list.reg_name});
+n_ru = 0;
 for e = added(:)'
     j = find(strcmpi({app.SLM_ops.SLM_params.SLM_name}, e.SLM_name), 1);
     if isempty(j) || isempty(app.SLM_ops.SLM_params(j).regions_use)
@@ -64,7 +65,9 @@ for e = added(:)'
     ru = app.SLM_ops.SLM_params(j).regions_use;
     new = e.reg_names(~ismember(lower(e.reg_names), lower(ru)) & ismember(lower(e.reg_names), store_names));
     app.SLM_ops.SLM_params(j).regions_use = [ru(:)', new(:)'];
+    n_ru = n_ru + numel(new);
 end
+regions_changed = n_reg + n_rp + n_ru > 0;                  % else startup's calibrations already fit (no 2nd load)
 
 %% pattern groups: added unless the ops files have one of that name
 n_pat = 0;
@@ -92,7 +95,9 @@ end
 %% the SLM in use (its regions_use may have grown), region view, calibrations, dropdowns
 app.SLM_ops.SLM_params_use = app.SLM_ops.SLM_params(strcmpi({app.SLM_ops.SLM_params.SLM_name}, app.SLM_ops.SLM_type));
 f_sg_load_region_list(app);
-f_sg_load_calibration(app)
+if regions_changed
+    f_sg_load_calibration(app)
+end
 reg_names = {app.region_list.reg_name};
 app.SelectRegionDropDown.Items = reg_names;
 app.CurrentregionDropDown.Items = reg_names;
@@ -111,7 +116,9 @@ if isfield(dd, 'PatterngroupDropDown')
 end
 f_sg_reg_update(app);
 f_sg_pat_update(app, pat_idx);       % sets Current region; skips groups for regions this SLM doesn't use
-f_sg_update_all_corrections(app);
+if regions_changed
+    f_sg_update_all_corrections(app);                       % the added params' derived data (LUT, affine, AO, PW)
+end
 end
 
 function tab = table_columns(app, tab_load)
