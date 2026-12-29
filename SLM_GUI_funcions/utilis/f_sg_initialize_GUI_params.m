@@ -144,7 +144,6 @@ app.UploadselectedphaseButton.Tooltip = 'Upload the hologram of the selected row
 app.UploadselectedpatternButton.Tooltip = 'Upload the hologram of the selected row''s whole pattern to the SLM (current region).';
 app.fftdefocusumEditField.Tooltip = 'Depth (um) at which the fft views show the focal plane (0 = the focal plane).';
 app.fftampsquaredCheckBox.Tooltip = 'fft views: show |F|^2 (intensity) instead of |F| (amplitude).';
-app.fftzoomed20xCheckBox.Tooltip = 'Not used: its zoom is switched off in the code (f_sg_view_hologram_fft); has no effect.';
 app.MakedisksCheckBox.Tooltip = ['Each target becomes a filled disk of Disk radius instead of a point (holograms and ' ...
     'uploads); with any target with depth or AO, the whole pattern is 0 outside the pupil.'];
 app.XdisplacementEditField.Tooltip = 'Custom points: X (um), one value or a list (e.g. 0 10 20); a single value is used for every point.';
