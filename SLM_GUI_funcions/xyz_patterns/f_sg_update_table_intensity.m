@@ -45,14 +45,24 @@ for n_pat = 1:num_pat
     end
 
     coord_corr = f_sg_coord_correct(reg1, coord);
-    
+    meas_pat = measure;
+    if strcmp(measure, 'incoherent') && isfield(coord, 'theta') && any(coord.theta ~= 0)
+        meas_pat = 'field';                                  % optimized phases only mean something coherently
+        fprintf('Estimate: pattern %g has optimized phases (theta): measured by Centre field, not Incoherent\n', curr_pat);
+    end
+
+    if strcmp(meas_pat, 'incoherent')                        % a formula: no hologram, instant (W^2 shares)
+        intens_sim = f_sg_incoherent_light(reg1, coord_corr.xyzp, coord.W_est .^ 2, ...
+            f_sg_get_beam_amp(reg1, app.UsegaussianbeamampCheckBox.Value), reg1.zero_outside_phase_diameter, ...
+            app.I_estI22PCheckBox.Value);
+    else
     [SLM_phase, ~, ~, ~, ~] = f_sg_xyz_gen_SLM_phase(app, coord, reg1, 0, app.XYZpatalgotithmDropDown.Value);
 
     if reg1.zero_outside_phase_diameter
         SLM_phase(~reg1.holo_mask) = 0;
     end
-    
-    if strcmp(measure, 'field')                              % Centre field: no point size, no FFT (f_sg_pwo_model)
+
+    if strcmp(meas_pat, 'field')                             % Centre field: no point size, no FFT (f_sg_pwo_model)
         m = f_sg_pwo_model(reg1, coord_corr.xyzp, f_sg_get_beam_amp(reg1, app.UsegaussianbeamampCheckBox.Value), ...
                            0, reg1.zero_outside_phase_diameter, 'field');
         intens_sim = f_sg_pwo_spot_light(m, SLM_phase, app.I_estI22PCheckBox.Value);
@@ -60,6 +70,7 @@ for n_pat = 1:num_pat
     data_w = f_sg_simulate_intensity(reg1, SLM_phase, coord_corr, f_sg_um_to_slm_units(reg1, app.pointsizeumEditField.Value), app.UsegaussianbeamampCheckBox.Value, app.I_estI22PCheckBox.Value, app.PlotestimationCheckBox.Value);
 
     intens_sim = data_w.pt_mags;%/data_w_zero.pt_mags;
+    end
     end
     % Apply PW: x the map in I_est's units (1P / 2P), dump rows x 1 (as the optimizers)
     intens_corr = f_sg_pw_factor(reg1, coord.xyzp, f_sg_is_dump(tab_data_pat, reg1), app.I_estI22PCheckBox.Value);

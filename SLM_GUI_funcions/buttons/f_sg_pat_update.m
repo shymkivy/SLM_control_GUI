@@ -36,6 +36,7 @@ app.GroupnameEditField.Value = pat1.pat_name;
 app.CurrentregionDropDown.Items = {app.region_list.reg_name};
 app.CurrentregionDropDown.Value = pat1.SLM_region;
 app.UIImagePhaseTable.Data = pat1.xyz_pts;
+f_sg_auto_estimate(app);                                     % Auto (Estimate): I_est for the group shown
 
 
 end

@@ -30,6 +30,23 @@ if strcmpi(tab_data.Properties.VariableNames(event.Indices(2)), 'I_targ')
         tab_data.W_est(r) = sqrt(tab_data.I_targ(r));
     end
 end
+% W_est typed: that row's I_targ by the rule backwards (W^2, W^4 with the I_targ 2P box), theta 0: the two always
+% agree (12-29, as the Python GUI; was a one-way override). A dump row stays a dump (its I_targ = the light it takes).
+if strcmpi(col, 'W_est')
+    r = event.Indices(1);
+    w = tab_data.W_est(r);
+    if ~isfinite(w) || w < 0
+        tab_data.W_est(r) = event.PreviousData;
+        app.UIImagePhaseTable.Data = tab_data;
+        warning('Row %d: W_est must be a number >= 0; kept %g', r, event.PreviousData);
+        return
+    end
+    tab_data.I_targ(r) = w ^ (2 * (1 + logical(app.I_targI22PCheckBox.Value)));
+    if ismember('theta', tab_data.Properties.VariableNames)
+        tab_data.theta(r) = 0;
+    end
+end
 app.UIImagePhaseTable.Data = tab_data;
+f_sg_auto_estimate(app);                                     % Auto (Estimate): I_est for the edited table
 
 end
