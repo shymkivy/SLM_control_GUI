@@ -5,7 +5,7 @@ function f_sg_pw_correct_weights_across_pat(app)
 bd_idx = 999;
 
 if f_sg_pwo_selected(app)
-    f_sg_pwo_table(app, 'across');   % the new optimizer (pw_optimizer/); Classic below untouched
+    f_sg_pwo_table(app, 'across');   % the new optimizer (pw_optimizer/); Basic below untouched
     return
 end
 
@@ -31,22 +31,30 @@ if reg1.zero_outside_phase_diameter
 end
 
 % find zeros and remove
-beam_dump_idx = and(and(tab_data_full.X == reg1.beam_dump_xy(1), tab_data_full.Y == reg1.beam_dump_xy(2)), tab_data_full.Z == 0);
+beam_dump_idx = f_sg_is_dump(tab_data_full, reg1);
 tab_data = tab_data_full(~beam_dump_idx,:);
 tab_data_bd = tab_data_full(beam_dump_idx,:);
 
 all_pat = unique(tab_data.Pattern);
 
-I_norm = tab_data.I_est./tab_data.I_targ;
+% Basic's loop simulates in I_est's units (1P, or 2P with I_est = I^2): targets I_targ1P in those units (B4 / M6);
+% I_est (from within) is the real spot (x PW), so level = real / target and the loop's targets ÷ PW again (not M7)
+est_2p = logical(app.I_estI22PCheckBox.Value);
+I_t = tab_data.I_targ;
+if app.I_targI22PCheckBox.Value
+    I_t = sqrt(I_t);
+end
+I_t = I_t.^(1 + est_2p);
+I_norm = tab_data.I_est./I_t;
 
 [~, min_pow_idx] = min(I_norm);
 
 % need to adjust by targets and 
 
 tab_data_target = tab_data;
-I_targ_all = ones(numel(I_norm),1)*I_norm(min_pow_idx).*tab_data.I_targ;
+I_targ_all = ones(numel(I_norm),1)*I_norm(min_pow_idx).*I_t;
 
-power_corr = f_sg_apply_xy_power_corr(reg1.pw_corr_data, [tab_data.X, tab_data.Y]);
+power_corr = f_sg_pw_factor(reg1, [tab_data.X, tab_data.Y], false(height(tab_data), 1), est_2p);
 tab_data_target_pre_corr = tab_data_target;
 %tab_data_target_pre_corr.I_targ = tab_data_target.I_targ./power_corr;
 %tab_data_target_pre_corr.I_targ = I_targ_all./power_corr;
@@ -82,22 +90,25 @@ for n_pat = 1:num_pat
     I_target = I_targ_corr(idx1);
     w_out = f_sg_optimize_phase_w_bd(app, holo_phase, holo_phase_bd, coord_corr, coord_bd_corr, I_target, app.PlotwoptimizationCheckBox.Value);
     
-    tab_pat.W_est = w_out.w_final;
+    % Basic optimizes W only (an older theta would not fit); W < 0 (M2) -> |W|, theta pi: uploads refuse W < 0
+    [tab_pat.W_est, tab_pat.theta] = f_sg_w_nonneg(w_out.w_final, zeros(height(tab_pat), 1));
     tab_pat.I_est = w_out.I_final;
-    if ismember('theta', tab_pat.Properties.VariableNames)
-        tab_pat.theta(:) = 0;                                % Classic optimizes W only: an older theta would not fit
-    end
     
     pat_bd_idx = tab_data_bd.Pattern == curr_pat;
-    if ~sum(pat_bd_idx)
-        new_row_bd.Pattern = curr_pat;
-        new_row_bd.Idx = bd_idx;
-        %current_idx = current_idx + 1;
-        tab_data_bd = [tab_data_bd; new_row_bd];
+    [w_bd, th_bd] = f_sg_w_nonneg(w_out.wbd_final, 0);
+    if w_bd <= 1e-6 * max(abs(w_out.w_final))            % the most demanding pattern: no excess light, no dump row
+        tab_data_bd(pat_bd_idx,:) = [];
+    else
+        if ~sum(pat_bd_idx)
+            new_row_bd.Pattern = curr_pat;
+            new_row_bd.Idx = bd_idx;
+            tab_data_bd = [tab_data_bd; new_row_bd];
+        end
+        pat_bd_idx = tab_data_bd.Pattern == curr_pat;
+        tab_data_bd(pat_bd_idx,:).W_est = w_bd;
+        tab_data_bd(pat_bd_idx,:).theta = th_bd;
+        tab_data_bd(pat_bd_idx,:).I_est = w_out.Ibd_final;
     end
-    pat_bd_idx = tab_data_bd.Pattern == curr_pat;
-    tab_data_bd(pat_bd_idx,:).W_est = w_out.wbd_final;
-    tab_data_bd(pat_bd_idx,:).I_est = w_out.Ibd_final;
 
     tab_data(tab_data.Pattern == curr_pat,:) = tab_pat;
     f_waitbar_update(wb, n_pat/num_pat, 'Correcting weights across pat...');
@@ -108,7 +119,7 @@ tab_data_full2 = [tab_data; tab_data_bd];
 
 tab_data_full3 = sortrows(tab_data_full2,'Idx');
 
-power_corr = f_sg_apply_xy_power_corr(reg1.pw_corr_data, [tab_data_full3.X, tab_data_full3.Y]);
+power_corr = f_sg_pw_factor(reg1, [tab_data_full3.X, tab_data_full3.Y], f_sg_is_dump(tab_data_full3, reg1), est_2p);
 
 tab_data_full4 = tab_data_full3;
 tab_data_full4.I_est = tab_data_full3.I_est .* power_corr;

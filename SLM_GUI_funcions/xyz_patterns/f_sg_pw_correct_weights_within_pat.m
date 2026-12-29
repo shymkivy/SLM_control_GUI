@@ -1,6 +1,9 @@
 function f_sg_pw_correct_weights_within_pat(app, all_pat)
 
 tab_data =  app.UIImagePhaseTable.Data;
+if ~ismember('theta', tab_data.Properties.VariableNames)
+    tab_data.theta = zeros(height(tab_data), 1);             % a negative W is stored as |W| with theta + pi
+end
 
 reg1 = f_sg_get_reg_deets(app, app.CurrentregionDropDown.Value);
 
@@ -14,7 +17,7 @@ if ~exist('all_pat', 'var')
     end
 end
 if f_sg_pwo_selected(app)
-    f_sg_pwo_table(app, 'within', all_pat);   % the new optimizer (pw_optimizer/); Classic below untouched
+    f_sg_pwo_table(app, 'within', all_pat);   % the new optimizer (pw_optimizer/); Basic below untouched
     return
 end
 num_pat = numel(all_pat);
@@ -34,13 +37,15 @@ for n_pat = 1:num_pat
     end
     coord.W_est = tab_pat.W_est;
     
-    beam_dump_idx = and(and(tab_pat.X == reg1.beam_dump_xy(1), tab_pat.Y == reg1.beam_dump_xy(2)), tab_pat.Z == 0);
+    beam_dump_idx = f_sg_is_dump(tab_pat, reg1);
     
     coord.I_targ(beam_dump_idx) = 0;
     coord.I_targ1P(beam_dump_idx) = 0;
     coord.W_est(beam_dump_idx) = 0;
     
-    power_corr = f_sg_apply_xy_power_corr(reg1.pw_corr_data, coord.xyzp(:,1:2));
+    % Basic's loop simulates in I_est's units (1P, or 2P with I_est = I^2): its targets and PW in the same (B4 / M6)
+    est_2p = logical(app.I_estI22PCheckBox.Value);
+    power_corr = f_sg_pw_factor(reg1, coord.xyzp, beam_dump_idx, est_2p);   % dump rows 1
     
     coord_corr = f_sg_coord_correct(reg1, coord);
     
@@ -56,17 +61,15 @@ for n_pat = 1:num_pat
 
     %[holo_phase, coord_corr] = f_sg_xyz_gen_holo(coord, reg1);
     
-    I_target = coord.I_targ./power_corr;
+    I_target = coord.I_targ1P.^(1 + est_2p)./power_corr;    % was I_targ as typed (2P with the I_targ 2P box)
     w_out = f_sg_optimize_phase_w(app, reg1, holo_phase, coord_corr, I_target, app.PlotwoptimizationCheckBox.Value);
  
     %I_target = coord.weight_set(~beam_dump_idx)./power_corr(~beam_dump_idx);
     %w_out = f_sg_optimize_phase_w(app, holo_phase, coord_corr, I_target, beam_dump_idx);
 
-    tab_pat.W_est = w_out.w_final;
+    % Basic optimizes W only (an older theta would not fit); W < 0 (M2) -> |W|, theta pi: uploads refuse W < 0
+    [tab_pat.W_est, tab_pat.theta] = f_sg_w_nonneg(w_out.w_final, zeros(height(tab_pat), 1));
     tab_pat.I_est = w_out.I_final.*power_corr;
-    if ismember('theta', tab_pat.Properties.VariableNames)
-        tab_pat.theta(:) = 0;                                % Classic optimizes W only: an older theta would not fit
-    end
     
     tab_data(tab_data.Pattern == all_pat(n_pat),:) = tab_pat;
     f_waitbar_update(wb, n_pat/num_pat, 'Correcting weights within pat...');

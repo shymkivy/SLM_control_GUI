@@ -61,7 +61,8 @@ for n_pat = 1:num_pat
 
     intens_sim = data_w.pt_mags;%/data_w_zero.pt_mags;
     end
-    intens_corr = f_sg_apply_xy_power_corr(reg1.pw_corr_data, coord.xyzp(:,1:2));
+    % Apply PW: x the map in I_est's units (1P / 2P), dump rows x 1 (as the optimizers)
+    intens_corr = f_sg_pw_factor(reg1, coord.xyzp, f_sg_is_dump(tab_data_pat, reg1), app.I_estI22PCheckBox.Value);
     
     tab_data_pat.I_est = intens_sim.*intens_corr;
     

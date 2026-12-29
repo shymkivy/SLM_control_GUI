@@ -27,7 +27,7 @@ ids = unique(groups);
 ids = ids(arrayfun(@(g) any(~dump(groups == g)), ids));
 bad = find(~dump & ismember(groups, ids) & ~(I_targ1P > 0));
 if ~isempty(bad)
-    error('Phases + weights: I_targ must be > 0 (row(s) %s): remove them, make them beam-dump rows, or use Classic', ...
+    error('Phases + weights: I_targ must be > 0 (row(s) %s): remove them, make them beam-dump rows, or use Basic', ...
           num2str(bad(:)'));
 end
 w = W0(:);

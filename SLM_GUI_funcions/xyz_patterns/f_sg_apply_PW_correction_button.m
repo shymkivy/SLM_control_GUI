@@ -1,24 +1,11 @@
 function f_sg_apply_PW_correction_button(app)
-% point weignt corrections
+% point weight corrections: the button loads the map (on) or clears it (off); Estimate multiplies I_est by it and the
+% optimizers divide their targets by it (f_sg_pw_factor). 12-29: an unreachable I_targ-rewrite branch removed.
 
 if app.ApplyPWcorrectionButton.Value
     app.PWcorrectionLamp.Color = [0,1,0];
     pause(0.05);
 else
-    if app.ApplyPWcorrectionButton.Value
-        tab_data = app.UIImagePhaseTable.Data;
-        reg1 = f_sg_get_reg_deets(app, app.CurrentregionDropDown.Value);
-        intens_corr = f_sg_apply_xy_power_corr(reg1.pw_corr_data, [tab_data.X, tab_data.Y]);
-
-        I_targ_new = tab_data.I_targ.*intens_corr;
-        I_targ_new = I_targ_new/min(I_targ_new);
-        
-        tab_data.I_targ = I_targ_new;
-
-        app.UIImagePhaseTable.Data = tab_data;
-        
-        app.ApplyPWcorrectionButton.Value = 0;
-    end
     app.PWcorrectionLamp.Color = [0.80,0.80,0.80];
     pause(0.05);
 end

@@ -1,14 +1,14 @@
 function f_sg_pwo_table(app, mode, all_pat)
 % Phases + weights on the XYZ table (the counterpart of f_sg_pw_correct_weights_within_pat / _across_pat, which call
-% it when the Point weights optimizer dropdown says so). Same inputs as Classic: the current region, Point size and
+% it when the Point weights optimizer dropdown says so). Same inputs as Basic: the current region, Point size and
 % Use gaussian beam amp, the region's point-weight map (the target / power_corr, I_est x power_corr), beam-dump rows
-% at the region's beam_dump_xy with Z = 0. Targets are I_targ1P (the 2P box applied; Classic uses I_targ, mistake M6).
+% at the region's beam_dump_xy with Z = 0. Targets are I_targ1P (the 2P box applied; Basic uses I_targ, mistake M6).
 % within: the groups `all_pat` (default: the selected rows' groups, else all), dump rows held.
-% across: every group; the old dump rows replaced by one per group above the level (Idx 999, as Classic).
+% across: every group; the old dump rows replaced by one per group above the level (Idx 999, as Basic).
 % Spot measure dropdown (f_sg_spot_measure: Disk / Centre field): the optimization, I_est and the reports use it.
 % Writes W_est, theta and I_est; prints a report per group. Needs the Optimization Toolbox (fmincon).
 if ~license('test', 'Optimization_Toolbox') || ~exist('fmincon', 'file')
-    error('Phases + weights needs the Optimization Toolbox (fmincon): install it, or use Classic (MATLAB)');
+    error('Phases + weights needs the Optimization Toolbox (fmincon): install it, or use Basic');
 end
 tab_data = app.UIImagePhaseTable.Data;
 if isempty(tab_data)
@@ -20,7 +20,7 @@ if ~ismember('theta', tab_data.Properties.VariableNames)
 end
 reg1 = f_sg_get_reg_deets(app, app.CurrentregionDropDown.Value);
 bd_xy = reg1.beam_dump_xy;
-is_dump = tab_data.X == bd_xy(1) & tab_data.Y == bd_xy(2) & tab_data.Z == 0;   % Classic's rule
+is_dump = f_sg_is_dump(tab_data, reg1);                      % Basic's rule
 if strcmp(mode, 'within')
     if ~exist('all_pat', 'var') || isempty(all_pat)
         if ~isempty(app.UIImagePhaseTableSelection)
@@ -42,7 +42,7 @@ if app.I_targI22PCheckBox.Value
 else
     I1 = tab_data.I_targ(rows);
 end
-power_corr = f_sg_apply_xy_power_corr(reg1.pw_corr_data, coord.xyzp(:, 1:2));
+power_corr = f_sg_pw_factor(reg1, coord.xyzp, is_dump(rows), false);   % 1P (targets I_targ1P); dump rows 1
 target = I1 ./ power_corr;
 bd = f_sg_xyz_coord_to_slm(reg1, struct('xyzp', [bd_xy 0]), false);
 source = f_sg_get_beam_amp(reg1, app.UsegaussianbeamampCheckBox.Value);
