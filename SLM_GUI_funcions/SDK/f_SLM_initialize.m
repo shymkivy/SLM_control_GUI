@@ -10,13 +10,7 @@ if ~exist('ops', 'var')
 end
 
 %%
-if strcmpi(ops.SLM_params_use.SDK_ver, '4851')
-    ops.sdkObj = sdk4851(ops.SLM_params_use);
-elseif strcmpi(ops.SLM_params_use.SDK_ver, '4857')
-    ops.sdkObj = sdk4857(ops.SLM_params_use);
-else
-    error("SLM object for sdk_ver '%s' doesn't exist", ops.SLM_params_use.SDK_ver);
-end
+ops.sdkObj = f_sg_make_sdk_obj('sdk', ops.SLM_params_use.SDK_ver, ops.SLM_params_use);   % sdk<SDK_ver>.m (12-31)
 if isfield(ops, 'external_Pulse')       % "Output SLM external trigger" checkbox (f_sg_set_slm_out_trig)
     ops.sdkObj.external_Pulse = ops.external_Pulse;
 end

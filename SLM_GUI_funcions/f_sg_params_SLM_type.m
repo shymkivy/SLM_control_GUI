@@ -32,13 +32,7 @@ f_sg_wfc_load_list(app);           % this SLM's WFC (loaded with the calibration
 % SDK object of the new SLM, not started yet (its height/width size everything below).
 % If it can't be made (SDK dir / LUT missing), nothing else has changed: go back to the old SLM
 try
-    if strcmpi(app.SLM_ops.SLM_params_use.SDK_ver, '4851')
-        app.SLM_ops.sdkObj = sdk4851(app.SLM_ops.SLM_params_use);
-    elseif strcmpi(app.SLM_ops.SLM_params_use.SDK_ver, '4857')
-        app.SLM_ops.sdkObj = sdk4857(app.SLM_ops.SLM_params_use);
-    else
-        error('no SDK class for SDK_ver ''%s''', app.SLM_ops.SLM_params_use.SDK_ver);
-    end
+    app.SLM_ops.sdkObj = f_sg_make_sdk_obj('sdk', app.SLM_ops.SLM_params_use.SDK_ver, app.SLM_ops.SLM_params_use);
 catch err
     fprintf('SLM switch to %s failed: %s\nStaying on %s\n', new_type, err.message, old_type);
     app.SLM_ops = old_ops;

@@ -25,7 +25,7 @@ app.RadiusEditField.Tooltip = 'Zernike pupil radius (px); 0 = half the smaller s
 % blank image
 app.SLM_blank_phase = zeros(SLMm, SLMn);
 app.SLM_blank_pointer = f_sg_initialize_pointer(app);
-app.SLM_blank_pointer.Value = reshape(f_sg_blank_lut(app)', [], 1);     % 0, or the WFC if the SLM has one
+app.SLM_blank_pointer.Value = reshape(f_sg_blank_lut(app)', [], 1);     % all 0 (the off level)
 
 app.SLM_phase = app.SLM_blank_phase;
 app.SLM_phase_corr = app.SLM_blank_phase;

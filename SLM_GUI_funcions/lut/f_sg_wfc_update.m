@@ -1,6 +1,6 @@
 function f_sg_wfc_update(app)
 % WFC dropdown changed: set SLM_params_use.WFC_fname (+ WFC_wavelength from "at<nm>" in the name), load it
-% (f_sg_load_wfc, fails loud: then the dropdown goes back), rebuild the blank, re-upload the current pattern.
+% (f_sg_load_wfc, fails loud: then the dropdown goes back), re-upload the current pattern (the blank stays all 0).
 % Every pattern built afterwards includes it (f_sg_get_reg_deets -> f_sg_lut_apply_reg_corr)
 
 name = app.WFCDropDown.Value;

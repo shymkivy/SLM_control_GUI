@@ -1,4 +1,6 @@
 function [ NOVOCGH ] = function_NOVO_CGH_VarIEuclid( System, HStacks, Masks,Depths )
+% LOCAL CHANGE 12-30 (SLM GUI): its cost function's gradient fixed (see function_FunObj_VarIEuclid.m, its 'temph' line);
+% System.gradient = 'original' (tests only, the GUI never sets it) runs the package's own gradient.
 % This computes NOVO-CGH holgorams with binary targets. 
 if System.verbose == 1
     disp(['NOVO-CGH with Euclidean Cost function, computation begins']);
@@ -11,7 +13,9 @@ System.verbose = vv;
 % Define functions for mask kernel, and optimization local paramenters
 kernelfun = @(i1, i2) HStacks(:,:,i1:i2);
 maskfun = @(i1, i2) Masks(:,:,i1:i2);
-f = @(x)function_FunObj_VarIEuclid( x, System.source, Depths, System.Nx, System.Ny, maskfun, kernelfun, System.useGPU);
+grad_mode = 'exact';                       % System.gradient = 'original': the package's own (tests only)
+if isfield(System, 'gradient'); grad_mode = System.gradient; end
+f = @(x)function_FunObj_VarIEuclid( x, System.source, Depths, System.Nx, System.Ny, maskfun, kernelfun, System.useGPU, grad_mode);
 if System.verbose == 1; tic;end;
 if System.verbose==1 ; displayoption = 'iter'; else; displayoption = 'off'; end
 matlab_options = optimoptions('fmincon','GradObj','on', 'display', displayoption, ...

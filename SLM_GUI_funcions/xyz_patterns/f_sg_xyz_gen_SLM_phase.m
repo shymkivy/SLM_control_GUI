@@ -40,6 +40,13 @@ System.maxiter = 50;        % int       Number of iterations (for all methods ex
 System.GSoffset = 0;%0.01;     % float>0   Regularization constant to allow low light background in 3D Gerchberg Saxton algorithms
 
 System.source = f_sg_get_beam_amp(reg1, app.UsegaussianbeamampCheckBox.Value);
+% 12-30: the result is 0 outside the pupil (targets with depth, AO, or Zero outside phase diameter): GS / NOVO / the
+% Make disks hologram then optimise with the beam cut there too, else their design uses outside light the zeroing
+% sends to the zero order (benchmark: NOVO VarI disks 26 -> 3-6 %, GS 29-39 -> 15-30 % within-disk variation; as the
+% 2023 f_sg_get_beam_amp did). f_sg_get_beam_amp stays the full beam for the simulations.
+if any(has_depth) || apply_AO || reg1.zero_outside_phase_diameter
+    System.source = System.source .* reg1.pupil_mask;
+end
 
 NovoCGHOptions.HighThreshold = 0.5;
 NovoCGHOptions.LowThreshold = 0.1;

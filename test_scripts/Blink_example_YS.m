@@ -1,6 +1,8 @@
 % Example usage of Blink_SDK_C.dll
 % Meadowlark Optics Spatial Light Modulators
 % last updated: April 6 2018
+% Adapted from the Meadowlark Optics Blink SDK example (YS); the original example is Meadowlark's and is not covered
+% by this repo's MIT licence.
 
 
 %% Initialize SLM

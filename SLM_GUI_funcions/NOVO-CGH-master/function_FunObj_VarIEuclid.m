@@ -1,4 +1,10 @@
-function [loss, df ] = function_FunObj_VarIEuclid( phase, source, z, Nx, Ny,  maskFun, fresnelKernelFun, useGPU)
+function [loss, df ] = function_FunObj_VarIEuclid( phase, source, z, Nx, Ny,  maskFun, fresnelKernelFun, useGPU, grad_mode)
+% grad_mode (12-30 fix): 'exact' (default) = the loss's true gradient; 'original' = the package's own,
+% kept for tests only (System.gradient): N mass^2/4 times the true one (the direction right: mass is constant)
+if nargin < 9 || isempty(grad_mode); grad_mode = 'exact'; end
+if ~any(strcmp(grad_mode, {'exact', 'original'}))
+    error('NOVO-CGH gradient must be ''exact'' or ''original'', got ''%s''', grad_mode);
+end
 % 
 % This function is called by Matlab's fmincon library.
 % Computes loss and gradient for NOVOCGH with a Euclidean cost function, accepts variable intensity patterns.. 
@@ -29,7 +35,11 @@ for i = 1 : numel(z)
         V = mask;
     end
     diffh = (I-V).^2;
-    temph = Nx*Ny*mass*(I-V);   
+    if strcmp(grad_mode, 'original')
+        temph = Nx*Ny*mass*(I-V);                 % the package's original (before 12-30)
+    else
+        temph = 4/mass*((I-V) - sum((I(:)-V(:)).*I(:)));   % 2 dL/dI, with the normalisation's term
+    end
     temph = imagez.*temph;
     temph = conj(HStack).*(Nx*Ny*ifft2(ifftshift(temph)));
         %Compute losses
