@@ -13,6 +13,25 @@ n_beyond = sum(any(abs(coord_corr_zcomp.xyzp(:,1:2)) > reg1.phase_diameter/4, 2)
 % (f_sg_zero_outside_pupil) whatever the region box: per target before the sum (superposition), or the whole
 % pattern when the method optimises all targets together. x/y-only targets keep their grating outside.
 has_depth = abs(coord_corr_zcomp.xyzp(:,3)) > 1e-9;
+% 01-01 (master, as Python core/pipeline._method_targets): the methods that balance the spots themselves aim at
+% I_targ1P / PW with Apply PW on (the SLM's fall-off after the hologram is made; beam-dump rows x 1); superposition
+% keeps W_est (its optimizers compensate PW). Before 01-01 they got I_targ1P without PW.
+self_balancing = any(strcmpi(method, {'global_GS_Meadowlark', 'global_GS_WallerLab', 'NOVO_CGH_VarI_WallerLab', ...
+    'NOVO_CGH_VarIEuclid_WallerLab', 'NOVO_CGH_2PEuclid_WallerLab'}));
+if self_balancing && isfield(reg1, 'pw_corr_data') && ~isempty(reg1.pw_corr_data)
+    is_dump = false(size(coord.xyzp, 1), 1);
+    if isfield(coord, 'idx')                    % as f_sg_is_dump: Idx 999 at the region's beam dump, Z = 0
+        bd = reg1.beam_dump_xy;
+        is_dump = coord.idx(:) == 999 & coord.xyzp(:,1) == bd(1) & coord.xyzp(:,2) == bd(2) & coord.xyzp(:,3) == 0;
+    end
+    pw = f_sg_pw_factor(reg1, coord.xyzp, is_dump, false);
+    if any(~(pw > 0))
+        error('Apply PW: the PW factor must be > 0 at every target (check the point-weight map)');
+    end
+    coord_corr.I_targ1P = coord_corr.I_targ1P(:) ./ pw(:);
+    coord_corr_zcomp.I_targ1P = coord_corr_zcomp.I_targ1P(:) ./ pw(:);
+    fprintf('Apply PW: %s aims at I_targ / PW\n', method);
+end
 % theta (Phases + weights, the table's column): used by Superposition and replaces random_superposition's random
 % phases (as Python); the joint methods set their own phases, so it is ignored there (said)
 has_theta = isfield(coord, 'theta') && any(coord.theta(:) ~= 0);

@@ -122,10 +122,12 @@ classdef sdk4857 < handle
                 end
             
             else
-                disp('Blink SDK was not successfully constructed');
-                calllib('Blink_C_wrapper', 'Delete_SDK');
+                fprintf('Blink SDK 4857 was not constructed (found %u SLM controllers; is the SLM connected?)\n', obj.num_boards_found);
+                if obj.num_boards_found > 0         % 01-01 fix, as sdk4851.m: with no board nothing was made to delete
+                    calllib('Blink_C_wrapper', 'Delete_SDK');
+                    disp('Deleted SDK')
+                end
                 unloadlibrary('Blink_C_wrapper');
-                disp('Deleted SDK')
             end
 
         end

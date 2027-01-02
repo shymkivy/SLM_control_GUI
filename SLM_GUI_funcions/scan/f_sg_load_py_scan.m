@@ -120,6 +120,8 @@ if isfield(scan.events, 'kind')
     end
     fr = find(is_frame);
     fst(ev.frame(fr) + 1) = ev.t_upload_end(fr);
+    flips = local_flips(scan);                   % 01-01: SLM trigger: a frame row's t_upload_end is its arming; shown at the flip
+    fst(ev.frame(flips) + 1) = ev.t_seen(flips);
     scan_data.frame_start_times = fst;
     scan_data.stim_times_types = [scan.stim.changes_t(:), double(scan.stim.changes_stim(:)) + 1];
     if v3 && isfield(scan.stim, 'changes_slot')
@@ -195,9 +197,13 @@ if any(strcmp(groups, '/slots'))
         slots = [slots, s]; %#ok<AGROW>
     end
 end
-frames = struct('states', [], 'base', []);
+frames = struct('states', [], 'base', [], 'clocks', {{}});
 if any(strcmp(groups, '/frames'))
     fi = info.Groups(strcmp(groups, '/frames'));
+    if ~isempty(fi.Attributes) && any(strcmp({fi.Attributes.Name}, 'clocks'))
+        c = jsondecode(local_str(h5readatt(fpath, '/frames', 'clocks')));   % events.clock: 0-based index into it
+        if ~isempty(c); frames.clocks = cellstr(c); end
+    end
     names = {fi.Datasets.Name};
     frames.states = double(h5read(fpath, '/frames/states'))';           % uploads x regions, 0-based image index
     if any(strcmp(names, 'base')); frames.base = h5read(fpath, '/frames/base')'; end
@@ -209,13 +215,16 @@ function sf = local_scope_frames(scan)
 % the frame's start (0-based as events.state; stim 0 = blank). An upload on an EOF (row counter c) shows from frame
 % c + 1; a change between EOFs (DAQ AI, UDP, a timeline in seconds) lands inside the frame after the last EOF seen:
 % changed_during = true there, and the next frame starts with it. missed = the EOF before the frame was not seen.
-% Python: ScanFile.scope_frames (also since_switch / planned / late)
+% Python: ScanFile.scope_frames (also since_switch / planned / late). SLM trigger (01-01): armed rows skipped, a flip
+% placed at its frame (its counter may be -1)
 ev = scan.events;
-rows = find(ev.kind ~= 4);
+rows = find(ev.kind ~= 4 & ev.kind ~= 5);     % 01-01: armed rows (kind 5, SLM trigger) are not shown
+is_flip = false(numel(ev.kind), 1); is_flip(local_flips(scan)) = true;
 pos = zeros(numel(rows), 1); run = 0;
 for i = 1:numel(rows)
     r = rows(i);
     if ev.kind(r) == 0; run = 0; pos(i) = 0;
+    elseif is_flip(r); run = double(ev.frame(r)); pos(i) = run;   % a flip on EOF c shows from frame c + 1 (as Python)
     elseif ev.counter(r) >= 0; run = double(ev.counter(r)); pos(i) = run;
     else; pos(i) = run + 0.5;
     end
@@ -229,6 +238,17 @@ cnt = (0:F - 1)';
 idx = arrayfun(@(c) find(pos <= c, 1, 'last'), cnt);
 sf = struct('frame', (1:F)', 'state', st(idx, :), 'changed_during', ismember(cnt + 0.5, pos), ...
     'missed', ismember(cnt, double(ev.frame(ev.kind == 4)) * spf));
+end
+
+function f = local_flips(scan)
+% SLM-trigger scans: the frame rows (kinds 1, 3) on the trigger clock: the frame armed earlier, shown at the flip
+% (Python ScanFile._flips)
+f = [];
+ev = scan.events;
+if ~isfield(scan, 'frames') || ~isfield(scan.frames, 'clocks') || ~isfield(ev, 'clock'); return; end
+trig = find(strcmp(scan.frames.clocks, 'slm_trigger')) - 1;
+if isempty(trig); return; end
+f = find(ismember(double(ev.clock(:)), trig) & ismember(double(ev.kind(:)), [1 3]));
 end
 
 function im = local_frame_v3(slots, frames, k)
